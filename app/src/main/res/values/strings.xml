@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Beam IPTV</string>
+    <string name="search_placeholder">Search channels, movies, series</string>
+    <string name="search_categories">Search categories</string>
+    <string name="tap_for_fullscreen">Tap for fullscreen</string>
+    <string name="back_to_grid">← Grid</string>
+    <string name="live_badge">LIVE</string>
+    <string name="catchup_badge">CATCH-UP</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_live_tv">Live TV</string>
+    <string name="nav_guide">EPG Guide</string>
+    <string name="nav_movies">Movies</string>
+    <string name="nav_series">Series</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_refresh_db">Refresh DB</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_expand_menu">Expand menu</string>
+    <string name="cd_account">Account profile</string>
+    <string name="cd_favorite">Toggle favorite</string>
+    <string name="cd_collapse_categories">Toggle categories sidebar</string>
+    <string name="cd_choose_category">Choose category</string>
+    <string name="cd_pip">Enter Picture-in-Picture</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_beam_logo">Beam IPTV logo</string>
+    <string name="cd_collapse_menu">Collapse menu</string>
+    <string name="splash_subtitle">Live TV · Movies · Series</string>
+    <string name="credit_prefix">Design and created by</string>
+    <string name="credit_author">Rizwan Javed</string>
+</resources>
