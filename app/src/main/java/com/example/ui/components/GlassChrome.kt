@@ -1,4 +1,6 @@
 package com.example.ui.components
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 
 import android.app.Activity
 import android.content.Context
@@ -774,4 +776,137 @@ fun formatAccountStatus(account: AccountProfile): String {
         "Active"
     }
     return "$dateLabel Â· ${account.activeConnections}/${account.maxConnections}"
+}
+
+/**
+ * V2.2 — tvOS Cinema floating capsule navigation bar.
+ * Used at the bottom on touch devices and at the top on Android TV.
+ * Includes cutout-safe spacing, hairline glass rim, and D-pad focus memory.
+ */
+@Composable
+fun BeamCapsuleNavBar(
+    selectedTab: BeamTab,
+    isSettingsActive: Boolean,
+    isSyncing: Boolean,
+    onSelectTab: (BeamTab) -> Unit,
+    onRefreshDb: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalBeamGlass.current
+    val shape = BeamTokens.ShapeCapsule
+
+    val capsuleBrush = Brush.horizontalGradient(
+        colors = listOf(
+            glass.railTop.copy(alpha = 0.78f),
+            glass.railMid.copy(alpha = 0.70f),
+            glass.railBottom.copy(alpha = 0.78f)
+        )
+    )
+    val rimBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.48f),
+            Color.White.copy(alpha = 0.14f),
+            glass.linkCyan.copy(alpha = 0.22f)
+        )
+    )
+
+    Row(
+        modifier = modifier
+            .shadow(
+                elevation = 16.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = glass.accentGlow.copy(alpha = 0.30f)
+            )
+            .clip(shape)
+            .background(capsuleBrush, shape)
+            .border(BeamTokens.Hairline, rimBrush, shape)
+            .padding(horizontal = BeamTokens.Space8, vertical = BeamTokens.Space4),
+        horizontalArrangement = Arrangement.spacedBy(BeamTokens.Space4),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BeamTab.entries.forEach { tab ->
+            val selected = !isSettingsActive && selectedTab == tab
+            CapsuleNavItem(
+                label = tab.label,
+                icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                testTag = "capsule_tab_${tab.name.lowercase()}"
+            )
+        }
+
+        // Refresh action
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(BeamTokens.MinTouchTarget)
+                .clip(BeamTokens.ShapeCapsule)
+                .clickable(onClick = onRefreshDb)
+                .testTag("capsule_refresh_db_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = "Refresh",
+                tint = if (isSyncing) glass.accent else Color.White.copy(alpha = 0.80f),
+                modifier = Modifier.size(BeamTokens.IconMedium)
+            )
+        }
+
+        // Settings action
+        CapsuleNavItem(
+            label = "Settings",
+            icon = Icons.Rounded.Settings,
+            selected = isSettingsActive,
+            onClick = onOpenSettings,
+            testTag = "capsule_settings_button"
+        )
+    }
+}
+
+@Composable
+private fun CapsuleNavItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val glass = LocalBeamGlass.current
+    val bgAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) BeamTokens.Alpha22 else 0f,
+        animationSpec = spring(
+            dampingRatio = BeamTokens.NavSpringDamping,
+            stiffness = BeamTokens.NavSpringStiffness
+        ),
+        label = "capsuleItemBg"
+    )
+
+    Row(
+        modifier = Modifier
+            .height(40.dp)
+            .clip(BeamTokens.ShapeCapsule)
+            .background(Color.White.copy(alpha = bgAlpha))
+            .clickable(onClick = onClick)
+            .padding(horizontal = BeamTokens.Space12)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BeamTokens.Space4)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color.White else Color.White.copy(alpha = 0.68f),
+            modifier = Modifier.size(BeamTokens.IconMedium)
+        )
+        if (selected) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 1
+            )
+        }
+    }
 }

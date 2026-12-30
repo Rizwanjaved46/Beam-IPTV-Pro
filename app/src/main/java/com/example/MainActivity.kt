@@ -2,7 +2,7 @@ package com.example
 
 import android.app.PictureInPictureParams
 import android.content.Intent
-import android.content.res.Configuration
+
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -51,7 +51,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.BeamViewModel
-import com.example.ui.components.BeamNavigationRail
+import com.example.ui.components.BeamCapsuleNavBar
+import android.app.UiModeManager
+import android.content.res.Configuration
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import com.example.ui.components.BeamTab
 import com.example.ui.components.BeamTopHeaderBar
 import com.example.ui.screens.AccountProfileModal
@@ -328,27 +332,24 @@ private fun BeamAppRoot(
                     )
                 }
                 else -> {
-            // Floating Rail + Header Pill + Active Screen Shell (matches attached mockup spacing)
-            Row(
+            // V2.2 tvOS Cinema shell: bottom floating capsule (touch) / top floating capsule (TV)
+            val isTv = remember(context) {
+                val uiModeManager = context.getSystemService(android.content.Context.UI_MODE_SERVICE) as? UiModeManager
+                uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                BeamNavigationRail(
-                    selectedTab = selectedTab,
-                    isSettingsActive = showSettings,
-                    expanded = railExpanded,
-                    isSyncing = syncProgress.isRunning,
-                    onToggleExpand = viewModel::toggleRailExpanded,
-                    onSelectTab = viewModel::selectTab,
-                    onRefreshDb = viewModel::triggerFullSync,
-                    onOpenSettings = viewModel::openSettings
-                )
-
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = if (isTv) 56.dp else 0.dp,
+                            bottom = if (!isTv) 56.dp else 0.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BeamTopHeaderBar(
@@ -499,12 +500,23 @@ private fun BeamAppRoot(
                                 }
                             }
                         }
-                    }
+
+            BeamCapsuleNavBar(
+                    selectedTab = selectedTab,
+                    isSettingsActive = showSettings,
+                    isSyncing = syncProgress.isRunning,
+                    onSelectTab = viewModel::selectTab,
+                    onRefreshDb = viewModel::triggerFullSync,
+                    onOpenSettings = viewModel::openSettings,
+                    modifier = Modifier.align(
+                        if (isTv) Alignment.TopCenter else Alignment.BottomCenter
+                    )
+                )
+            }
                 }
             }
         }
-        }
-        }
+            }
 
         AnimatedVisibility(
             visible = showSearch && !isInPipMode,
@@ -580,4 +592,5 @@ private fun BeamAppRoot(
             onFinished = { showSplash = false }
         )
     }
+}
 }
