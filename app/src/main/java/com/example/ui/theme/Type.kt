@@ -87,11 +87,15 @@ val Typography = Typography(
 )
 
 /** Scales every style by [factor] (used for Android TV, Batch 6). */
-fun scaledTypography(base: Typography, factor: Float): Typography {
-    fun TextStyle.scaled(): TextStyle = copy(
-        fontSize = (fontSize.value * factor).sp,
-        lineHeight = (lineHeight.value * factor).sp
-    )
+fun scaledTypography(base: Typography, factor: Float, minFontSizeSp: Float = 18f): Typography {
+    fun TextStyle.scaled(): TextStyle {
+        val scaledSize = (fontSize.value * factor).coerceAtLeast(minFontSizeSp)
+        val ratio = if (fontSize.value > 0f) scaledSize / fontSize.value else factor
+        return copy(
+            fontSize = scaledSize.sp,
+            lineHeight = (lineHeight.value * ratio).sp
+        )
+    }
     return Typography(
         displayLarge = base.displayLarge.scaled(),
         displayMedium = base.displayMedium.scaled(),
