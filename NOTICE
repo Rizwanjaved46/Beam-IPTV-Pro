@@ -1,0 +1,9 @@
+﻿Beam-IPTV-Pro — Third-Party & Edition Notice
+============================================
+
+Real Glass / AGSL Backdrop Architecture (V2.6)
+- BeamGlassTier provides tiered rendering across API 33+ (AGSL),
+  API 31-32 (RenderEffect blur), API 24-30 (frosted fallback),
+  and weak TV / low-RAM devices (lightweight scrim).
+- Any optional third-party backdrop/shader library added for real
+  glass is strictly Pro-only; Beam-IPTV Lite builds never carry it.
