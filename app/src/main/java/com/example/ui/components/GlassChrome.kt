@@ -1,4 +1,4 @@
-﻿package com.example.ui.components
+package com.example.ui.components
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 
@@ -648,7 +648,7 @@ fun BeamTopHeaderBar(
             )
         }
 
-        // Centered Beam wordmark
+        // Centered Beam IPTV PRO wordmark (theme-aware)
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -932,4 +932,5 @@ private fun CapsuleNavItem(
         )
     }
 }
+
 
