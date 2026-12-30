@@ -1,4 +1,4 @@
-package com.example
+﻿package com.example
 
 import android.app.PictureInPictureParams
 import android.content.Intent
@@ -348,7 +348,7 @@ private fun BeamAppRoot(
                         .fillMaxSize()
                         .padding(
                             top = if (isTv) 56.dp else 0.dp,
-                            bottom = if (!isTv) 56.dp else 0.dp
+                            bottom = 0.dp
                         ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -509,7 +509,7 @@ private fun BeamAppRoot(
                     onRefreshDb = viewModel::triggerFullSync,
                     onOpenSettings = viewModel::openSettings,
                     modifier = Modifier.align(
-                        if (isTv) Alignment.TopCenter else Alignment.BottomCenter
+                        Alignment.BottomCenter
                     )
                 )
             }

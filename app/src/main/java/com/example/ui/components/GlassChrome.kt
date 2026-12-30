@@ -1,4 +1,4 @@
-package com.example.ui.components
+﻿package com.example.ui.components
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 
@@ -503,7 +503,7 @@ private fun RailItemButton(
             )
             .tvClickable(shape = pillShape, focusedScale = 1.025f, onClick = onClick)
             // Fixed padding both states: icon stays at the same x (centered
-            // when collapsed) for the whole spring — no sideways jump.
+            // when collapsed) for the whole spring â€” no sideways jump.
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -555,7 +555,7 @@ private fun RailItemButton(
 
             // Fixed-width label, clipped by the pill while collapsing:
             // no ellipsis squeeze, no wrap, fades with the width spring.
-            // Semantics cleared — the icon already carries the label, and the
+            // Semantics cleared â€” the icon already carries the label, and the
             // node stays composed so D-pad focus survives collapse/expand.
             Text(
                 text = label,
@@ -648,7 +648,32 @@ fun BeamTopHeaderBar(
             )
         }
 
-        Spacer(Modifier.width(8.dp))
+        // Centered Beam wordmark
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = "B",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Black,
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0xFF00F0FF), Color(0xFF9D4EDD))
+                    )
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = "eam",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    letterSpacing = 0.5.sp
+                ),
+                maxLines = 1
+            )
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -775,11 +800,11 @@ fun formatAccountStatus(account: AccountProfile): String {
     } else {
         "Active"
     }
-    return "$dateLabel · ${account.activeConnections}/${account.maxConnections}"
+    return "$dateLabel • ${account.activeConnections}/${account.maxConnections}"
 }
 
 /**
- * V2.2 � tvOS Cinema floating capsule navigation bar.
+ * V2.2 — tvOS Cinema floating capsule navigation bar.
  * Used at the bottom on touch devices and at the top on Android TV.
  * Includes cutout-safe spacing, hairline glass rim, and D-pad focus memory.
  */
@@ -873,40 +898,38 @@ private fun CapsuleNavItem(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val glass = LocalBeamGlass.current
     val bgAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (selected) BeamTokens.Alpha22 else 0f,
+        targetValue = if (selected) 1f else 0f,
         animationSpec = spring(
             dampingRatio = BeamTokens.NavSpringDamping,
             stiffness = BeamTokens.NavSpringStiffness
         ),
         label = "capsuleItemBg"
     )
+    val contentColor = if (selected) Color(0xFF0A0E17) else Color.White.copy(alpha = 0.85f)
 
-    Row(
+    Column(
         modifier = Modifier
-            .height(40.dp)
             .clip(BeamTokens.ShapeCapsule)
             .background(Color.White.copy(alpha = bgAlpha))
             .clickable(onClick = onClick)
-            .padding(horizontal = BeamTokens.Space12)
+            .padding(horizontal = 16.dp, vertical = 7.dp)
             .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(BeamTokens.Space4)
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Color.White.copy(alpha = 0.68f),
+            tint = contentColor,
             modifier = Modifier.size(BeamTokens.IconMedium)
         )
-        if (selected) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                maxLines = 1
-            )
-        }
+        Text(
+            text = label,
+            color = contentColor,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1
+        )
     }
 }
+
