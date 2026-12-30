@@ -923,6 +923,27 @@ fun FullscreenPlayerScreen(
 
                     // Netflix-style #E50914 Seek Bar (hidden/static for pure live streams)
                     if (!isLive && playerState.durationMs > 0L) {
+                AnimatedVisibility(
+                    visible = isSeeking,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 6.dp)
+                            .testTag("player_seek_bubble")
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .border(0.5.dp, glass.borderStrong, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "${formatDuration(playerState.positionMs)} / ${formatDuration(playerState.durationMs)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
