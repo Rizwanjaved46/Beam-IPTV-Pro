@@ -119,7 +119,7 @@ data class BeamPreferences(
     val recentSearches: List<String> = emptyList()
 ) {
     companion object {
-        const val DEFAULT_GITHUB_REPO = "Rizwanjaved46/Beam-IPTV"
+        const val DEFAULT_GITHUB_REPO = "Rizwanjaved46/Beam-IPTV-Pro"
     }
 }
 

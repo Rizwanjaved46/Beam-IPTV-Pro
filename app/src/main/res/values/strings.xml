@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Beam IPTV</string>
+    <string name="app_name">Beam-IPTV Pro</string>
     <string name="search_placeholder">Search channels, movies, series</string>
     <string name="search_categories">Search categories</string>
     <string name="tap_for_fullscreen">Tap for fullscreen</string>

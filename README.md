@@ -1,4 +1,4 @@
-# Beam IPTV
+# Beam-IPTV Pro
 
 A modern, fast **Liquid Glass** IPTV player built natively for **Android phones, tablets, and Android TV**.
 
@@ -26,17 +26,17 @@ A modern, fast **Liquid Glass** IPTV player built natively for **Android phones,
   - Saved preferences and the local catalog database (channels, favorites, watch history) are excluded from Android cloud backups and device transfers.
   - Requests only `INTERNET` and `ACCESS_NETWORK_STATE` — no storage, location, camera, microphone, or overlay permissions.
 - **Built-In GitHub Releases Updates**
-  - Automatically checks [Rizwanjaved46/Beam-IPTV Releases](https://github.com/Rizwanjaved46/Beam-IPTV/releases) on launch or manually via **Settings → Check for Updates**.
+  - Automatically checks [Rizwanjaved46/Beam-IPTV-Pro Releases](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases) on launch or manually via **Settings → Check for Updates**.
   - Supports both `.apk` and `.zip` release assets and opens verified HTTPS GitHub links safely in your browser/system downloader.
 
 ---
 
 ## Installation
 
-1. Download the latest release from the [Releases page](https://github.com/Rizwanjaved46/Beam-IPTV/releases).
+1. Download the latest release from the [Releases page](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases).
 2. If downloading a `.zip` file, extract it first to get the `.apk`.
 3. Install the `.apk` on your Android phone, tablet, or Android TV device.
-4. Launch **Beam IPTV**, enter your profile name and Xtream Codes server credentials, and wait for the initial catalog sync to finish.
+4. Launch **Beam-IPTV Pro**, enter your profile name and Xtream Codes server credentials, and wait for the initial catalog sync to finish.
 
 ---
 
@@ -61,8 +61,8 @@ A modern, fast **Liquid Glass** IPTV player built natively for **Android phones,
 ## Building from Source
 
 ```bash
-git clone https://github.com/Rizwanjaved46/Beam-IPTV.git
-cd Beam-IPTV
+git clone https://github.com/Rizwanjaved46/Beam-IPTV-Pro.git
+cd Beam-IPTV-Pro
 ./gradlew assembleDebug
 ```
 

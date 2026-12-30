@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "BeamIPTV"
+rootProject.name = "BeamIPTVPro"
 
 include(":app")
