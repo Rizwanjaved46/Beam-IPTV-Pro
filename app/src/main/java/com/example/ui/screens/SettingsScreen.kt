@@ -1,4 +1,6 @@
 package com.example.ui.screens
+import com.example.ui.components.tvClickable
+import androidx.compose.ui.platform.LocalUriHandler
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -368,10 +370,28 @@ fun SettingsScreen(
                     }
                 }
                 Text(
-                    text = "Native Kotlin Â· Jetpack Compose Â· OkHttp IPv4-first Â· Media3 ExoPlayer Â· Native Android PiP (no overlay permission).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = glass.textSecondary
-                )
+                text = "Native Kotlin · Jetpack Compose · OkHttp IPv4-first · Media3 ExoPlayer · Native Android PiP (no overlay permission).",
+                style = MaterialTheme.typography.bodySmall,
+                color = glass.textSecondary
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Lite also available (GitHub build) — streamlined edition without Pro modules.",
+                style = MaterialTheme.typography.bodySmall,
+                color = glass.textSecondary
+            )
+            val uriHandler = LocalUriHandler.current
+            Text(
+                text = "Privacy Policy ?",
+                style = MaterialTheme.typography.labelLarge,
+                color = glass.linkCyan,
+                modifier = Modifier
+                    .testTag("settings_privacy_link")
+                    .tvClickable(shape = RoundedCornerShape(10.dp)) {
+                        uriHandler.openUri("https://github.com/Rizwanjaved46/Beam-IPTV-Pro#privacy")
+                    }
+                    .padding(vertical = 4.dp)
+            )
             }
         }
     }
