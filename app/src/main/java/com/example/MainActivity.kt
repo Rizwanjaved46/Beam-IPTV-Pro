@@ -251,8 +251,8 @@ private fun BeamAppRoot(
             val scrimAlpha = when {
                 !glass.isDark -> 0.72f
                 prefs.themeMode == ThemeMode.AMOLED -> 0.68f
-                prefs.themeMode == ThemeMode.DARK -> 0.50f
-                else -> 0.36f
+                prefs.themeMode == ThemeMode.DARK -> 0.58f
+                else -> 0.62f
             }
             Box(
                 modifier = Modifier
@@ -347,8 +347,10 @@ private fun BeamAppRoot(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            top = if (isTv) 56.dp else 0.dp,
-                            bottom = 0.dp
+                            top = if (isTv) 64.dp else 0.dp,
+                            // Locked bottom capsule (58dp) + margin:
+                            // content ends above it, never buried.
+                            bottom = if (isTv) 0.dp else 74.dp
                         ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -501,19 +503,26 @@ private fun BeamAppRoot(
                             }
                         }
 
-            BeamCapsuleNavBar(
+                    } // content Box
+                } // Column
+                // Locked capsule nav, sibling of the Column in the
+                // outer Box: bottom-centred on touch, top-centred on
+                // TV. Always visible; no drag/collapse/idle fade
+                // (B-orb removed 2026-12-31, Rizwan's call).
+                BeamCapsuleNavBar(
                     selectedTab = selectedTab,
                     isSettingsActive = showSettings,
                     isSyncing = syncProgress.isRunning,
                     onSelectTab = viewModel::selectTab,
                     onRefreshDb = viewModel::triggerFullSync,
                     onOpenSettings = viewModel::openSettings,
-                    modifier = Modifier.align(
-                        Alignment.BottomCenter
-                    )
+                    modifier = Modifier
+                        .align(
+                            if (isTv) Alignment.TopCenter
+                            else Alignment.BottomCenter
+                        )
+                        .padding(bottom = if (isTv) 0.dp else 4.dp)
                 )
-            }
-                }
             }
         }
             }

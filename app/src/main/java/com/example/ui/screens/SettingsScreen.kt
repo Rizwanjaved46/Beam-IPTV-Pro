@@ -245,7 +245,9 @@ fun SettingsScreen(
                                 .background(color)
                                 .border(
                                     width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) Color.White else glass.borderSubtle,
+                                    color = if (selected) {
+                                            if (glass.isDark) Color.White else glass.textPrimary
+                                        } else glass.borderSubtle,
                                     shape = CircleShape
                                 )
                                 .clickable {

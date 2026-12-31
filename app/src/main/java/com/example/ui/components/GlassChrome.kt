@@ -7,7 +7,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
@@ -48,7 +53,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,7 +73,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -71,13 +84,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.AccountProfile
 import com.example.ui.theme.BeamTokens
 import com.example.ui.theme.LocalBeamGlass
+import com.example.ui.theme.beamGlassSheen
 import java.text.SimpleDateFormat
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
 
@@ -148,23 +166,37 @@ fun Modifier.glassPanel(
     val glass = LocalBeamGlass.current
     val shape = RoundedCornerShape(cornerRadius)
     return this
+        // Soft, large, neutral shadow: depth comes from shadow spread,
+        // not from a saturated fill. No colored glow on panels.
+        .shadow(
+            elevation = 14.dp,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = 0.38f),
+            spotColor = Color.Black.copy(alpha = 0.30f)
+        )
         .clip(shape)
         .background(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    glass.panelSurface.copy(alpha = (glass.panelSurface.alpha + 0.08f).coerceAtMost(0.95f)),
-                    glass.panelSurface
+                    glass.panelSurface.copy(
+                        alpha = (glass.panelSurface.alpha + 0.10f).coerceAtMost(0.95f)
+                    ),
+                    glass.panelSurface,
+                    glass.panelSurface.copy(
+                        alpha = (glass.panelSurface.alpha - 0.06f).coerceAtLeast(0f)
+                    )
                 )
             ),
             shape = shape
         )
+        .beamGlassSheen()
         .border(
             width = BeamTokens.Hairline,
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (strongBorder) 0.42f else 0.30f),
+                    Color.White.copy(alpha = if (strongBorder) 0.34f else 0.24f),
                     if (strongBorder) glass.borderStrong else glass.borderSubtle,
-                    Color.White.copy(alpha = 0.12f)
+                    Color.White.copy(alpha = 0.06f)
                 )
             ),
             shape = shape
@@ -648,32 +680,22 @@ fun BeamTopHeaderBar(
             )
         }
 
-        // Centered Beam IPTV PRO wordmark (theme-aware)
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(1.dp)
-        ) {
-            Text(
-                text = "B",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Black,
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFF00F0FF), Color(0xFF9D4EDD))
-                    )
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = "eam",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    letterSpacing = 0.5.sp
-                ),
-                maxLines = 1
-            )
-        }
+        // Centered Beam Pro wordmark (Rizwan's PNG, theme-aware:
+        // the dark variant carries light text for dark themes)
+        Image(
+            painter = painterResource(
+                id = if (glass.isDark) {
+                    R.drawable.beam_wordmark_dark
+                } else {
+                    R.drawable.beam_wordmark_light
+                }
+            ),
+            contentDescription = "Beam IPTV Pro",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .height(30.dp)
+        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -803,10 +825,124 @@ fun formatAccountStatus(account: AccountProfile): String {
     return "$dateLabel • ${account.activeConnections}/${account.maxConnections}"
 }
 
+
 /**
- * V2.2 — tvOS Cinema floating capsule navigation bar.
- * Used at the bottom on touch devices and at the top on Android TV.
- * Includes cutout-safe spacing, hairline glass rim, and D-pad focus memory.
+ * Apple-style hovering selection lens (Liquid Glass tab bar).
+ *
+ * The selected pill is not a flat fill inside the bar: it is a thin
+ * glass lens that hovers just above it — barely taller than the bar,
+ * mostly transparent with an accent tint and a fine specular rim —
+ * and springs between tabs, stretching slightly while it travels.
+ * The selected icon/label sit above the lens in accent color, slightly
+ * magnified. Keep the fill faint: a milky opaque blob reads as a
+ * waterdrop, not glass (device verdict, 2026-12-31).
+ *
+ * [target] is the selected item's bounds in the parent container's
+ * coordinates (items report via onGloballyPositioned/positionInParent).
+ */
+@Composable
+internal fun BeamHoverLens(target: IntRect?, modifier: Modifier = Modifier) {
+    val glass = LocalBeamGlass.current
+    val density = LocalDensity.current
+    // Inset the lens inside the item bounds so the icon+label group
+    // sits optically centred in a tight pill, not lost in a wide oval
+    // bubble the full width/height of the touch target. All nav
+    // items share one fixed slot size, so this lens is the identical
+    // pill on every tab — only its X springs.
+    val insetXPx = with(density) { 4.dp.toPx() }
+    // Negative Y inset: lens stands 2dp proud of the item top/bottom.
+    // Capsule item is 50dp (7 pad + 20 icon + 2 gap + 14 label + 7
+    // pad), so lens is 54dp in the 58dp capsule and the 36dp
+    // icon+label group gets 9dp breathing room top and bottom,
+    // pixel-centred. A +4 inset left only 2dp margins and the label
+    // sat on the pill edge (device, 2026-12-31).
+    val insetYPx = with(density) { (-2).dp.toPx() }
+    val position = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val lensSize = remember { Animatable(Size.Zero, Size.VectorConverter) }
+    var placed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(target, insetXPx, insetYPx) {
+        val rect = target ?: return@LaunchedEffect
+        val pos = Offset(rect.left + insetXPx, rect.top + insetYPx)
+        val size = Size(
+            (rect.width - insetXPx * 2f).coerceAtLeast(0f),
+            (rect.height - insetYPx * 2f).coerceAtLeast(0f)
+        )
+        if (!placed) {
+            position.snapTo(pos)
+            lensSize.snapTo(size)
+            placed = true
+        } else {
+            val spec = spring<Offset>(dampingRatio = 0.80f, stiffness = 280f)
+            // Snap Y and size, spring X only: tab travel is purely
+            // horizontal; springing Y/size made the lens lag
+            // above/below the icon group and settle off-centre.
+            position.snapTo(Offset(position.value.x, pos.y))
+            lensSize.snapTo(size)
+            position.animateTo(pos, spec)
+        }
+    }
+    if (!placed) return
+
+    val travel = target?.let {
+        kotlin.math.abs(it.left + insetXPx - position.value.x)
+    } ?: 0f
+    val stretch = 1f + (travel / 900f).coerceAtMost(0.06f)
+    val shape = BeamTokens.ShapeCapsule
+    Box(
+        modifier = modifier
+            .offset {
+                IntOffset(
+                    position.value.x.roundToInt(),
+                    position.value.y.roundToInt()
+                )
+            }
+            .size(
+                width = with(density) { lensSize.value.width.toDp() },
+                height = with(density) { lensSize.value.height.toDp() }
+            )
+            .graphicsLayer {
+                // No vertical proud scale: it pushed the lens past the
+                // capsule edges and made the icon group look off-centre.
+                // Only the slight travel stretch remains.
+                scaleY = 1f
+                scaleX = stretch
+            }
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.28f),
+                spotColor = Color.Black.copy(alpha = 0.20f)
+            )
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (glass.isDark) 0.10f else 0.38f),
+                        glass.accent.copy(alpha = if (glass.isDark) 0.14f else 0.10f)
+                    )
+                ),
+                shape = shape
+            )
+            .border(
+                width = BeamTokens.Hairline,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.45f),
+                        Color.White.copy(alpha = 0.10f),
+                        glass.linkCyan.copy(alpha = 0.28f)
+                    )
+                ),
+                shape = shape
+            )
+    )
+}
+
+/**
+ * tvOS Cinema floating capsule navigation bar, locked in place:
+ * bottom-centred on touch, top-centred on Android TV. Always
+ * visible — no drag, collapse, or idle fade (B-orb removed
+ * 2026-12-31). Hover lens springs between tabs above the bar.
  */
 @Composable
 fun BeamCapsuleNavBar(
@@ -823,50 +959,111 @@ fun BeamCapsuleNavBar(
 
     val capsuleBrush = Brush.horizontalGradient(
         colors = listOf(
-            glass.railTop.copy(alpha = 0.78f),
-            glass.railMid.copy(alpha = 0.70f),
-            glass.railBottom.copy(alpha = 0.78f)
+            glass.railTop.copy(alpha = 0.88f),
+            glass.railMid.copy(alpha = 0.82f),
+            glass.railBottom.copy(alpha = 0.88f)
         )
     )
     val rimBrush = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.48f),
+            Color.White.copy(alpha = 0.34f),
             Color.White.copy(alpha = 0.14f),
             glass.linkCyan.copy(alpha = 0.22f)
         )
     )
 
-    Row(
-        modifier = modifier
-            .shadow(
-                elevation = 16.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = glass.accentGlow.copy(alpha = 0.30f)
-            )
-            .clip(shape)
-            .background(capsuleBrush, shape)
-            .border(BeamTokens.Hairline, rimBrush, shape)
-            .padding(horizontal = BeamTokens.Space8, vertical = BeamTokens.Space4),
-        horizontalArrangement = Arrangement.spacedBy(BeamTokens.Space4),
-        verticalAlignment = Alignment.CenterVertically
+    // Hovering lens: items report their bounds, the lens springs between
+    // the selected ones above the bar (refresh is an action, not a tab,
+    // so the lens passes over it like iOS search).
+    val itemBounds = remember { mutableStateMapOf<Int, IntRect>() }
+    val selectedIndex = if (isSettingsActive) BeamTab.entries.size
+    else selectedTab.ordinal
+
+    BoxWithConstraints(modifier = modifier.testTag("beam_locked_nav")) {
+        // Narrow-width guards: labels drop first, then refresh;
+        // items keep 48dp targets either way.
+        val showLabels = maxWidth >= 480.dp
+        val showRefresh = maxWidth >= 420.dp
+        // Uniform slots: every item — tabs, refresh, settings — gets
+        // the SAME width, so the hover lens is one fixed pill shape
+        // on every tab. Sizing items to their label made the lens
+        // round on Home and a wide ellipse on Favorites/Settings
+        // (device verdict, 2026-12-31). Width scales with the label
+        // font (11sp phone, 18sp TV) and the user's font scale:
+        // 6.18 x font size = 68dp on phone, where the longest label
+        // ("Favorites", ~49dp bold) sits inside the 60dp lens with
+        // ~5dp to spare each side; 111dp on TV, same proportions.
+        // Capped so the capsule always fits the available width.
+        val itemCount = BeamTab.entries.size + 1 + if (showRefresh) 1 else 0
+        val density = LocalDensity.current
+        val desiredItemWidth = if (showLabels) {
+            (MaterialTheme.typography.labelSmall.fontSize.value *
+                6.18f * density.fontScale).dp
+        } else {
+            54.dp
+        }
+        val fitItemWidth = (maxWidth - BeamTokens.Space8 * 2 -
+            BeamTokens.Space4 * (itemCount - 1)) / itemCount
+        val itemWidth = minOf(desiredItemWidth, fitItemWidth)
+            .coerceAtLeast(BeamTokens.MinTouchTarget)
+    Box(
+        modifier = Modifier.shadow(
+            elevation = 16.dp,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = 0.45f),
+            spotColor = Color.Black.copy(alpha = 0.35f)
+        )
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .background(capsuleBrush, shape)
+                .border(BeamTokens.Hairline, rimBrush, shape)
+        )
+        // Padding on this wrapper, not the Row: lens is a sibling of
+        // the Row while items report bounds in Row coordinates, so
+        // Row padding offset the lens by (8, 4)dp from the icon group.
+        Box(
+            modifier = Modifier.padding(
+                horizontal = BeamTokens.Space8,
+                vertical = BeamTokens.Space4
+            )
+        ) {
+        BeamHoverLens(target = itemBounds[selectedIndex])
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(BeamTokens.Space4),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         BeamTab.entries.forEach { tab ->
             val selected = !isSettingsActive && selectedTab == tab
             CapsuleNavItem(
                 label = tab.label,
                 icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
                 selected = selected,
+                showLabel = showLabels,
+                itemWidth = itemWidth,
                 onClick = { onSelectTab(tab) },
-                testTag = "capsule_tab_${tab.name.lowercase()}"
+                testTag = "capsule_tab_${tab.name.lowercase()}",
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    val pos = coords.positionInParent()
+                    itemBounds[tab.ordinal] = IntRect(
+                        pos.x.roundToInt(), pos.y.roundToInt(),
+                        pos.x.roundToInt() + coords.size.width,
+                        pos.y.roundToInt() + coords.size.height
+                    )
+                }
             )
         }
 
-        // Refresh action
-        Box(
+        // Refresh action (drops out on narrow widths)
+        if (showRefresh) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(BeamTokens.MinTouchTarget)
+                // Same slot as every tab: uniform rhythm, and the
+                // lens passing over refresh keeps its one shape.
+                .width(itemWidth)
+                .height(50.dp)
                 .clip(BeamTokens.ShapeCapsule)
                 .clickable(onClick = onRefreshDb)
                 .testTag("capsule_refresh_db_button")
@@ -874,7 +1071,9 @@ fun BeamCapsuleNavBar(
             Icon(
                 imageVector = Icons.Rounded.Refresh,
                 contentDescription = "Refresh",
-                tint = if (isSyncing) glass.accent else Color.White.copy(alpha = 0.80f),
+                tint = if (isSyncing) glass.accent
+                else if (glass.isDark) Color.White.copy(alpha = 0.80f)
+                else Color(0xFF1A2233).copy(alpha = 0.80f),
                 modifier = Modifier.size(BeamTokens.IconMedium)
             )
         }
@@ -884,9 +1083,22 @@ fun BeamCapsuleNavBar(
             label = "Settings",
             icon = Icons.Rounded.Settings,
             selected = isSettingsActive,
+            showLabel = showLabels,
+            itemWidth = itemWidth,
             onClick = onOpenSettings,
-            testTag = "capsule_settings_button"
+            testTag = "capsule_settings_button",
+            modifier = Modifier.onGloballyPositioned { coords ->
+                val pos = coords.positionInParent()
+                itemBounds[BeamTab.entries.size] = IntRect(
+                    pos.x.roundToInt(), pos.y.roundToInt(),
+                    pos.x.roundToInt() + coords.size.width,
+                    pos.y.roundToInt() + coords.size.height
+                )
+            }
         )
+        }
+        }
+    }
     }
 }
 
@@ -895,41 +1107,66 @@ private fun CapsuleNavItem(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
+    showLabel: Boolean = true,
+    itemWidth: Dp,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    modifier: Modifier = Modifier
 ) {
-    val bgAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
+    val glass = LocalBeamGlass.current
+    val magnify by animateFloatAsState(
+        targetValue = if (selected) 1.15f else 1f,
         animationSpec = spring(
             dampingRatio = BeamTokens.NavSpringDamping,
             stiffness = BeamTokens.NavSpringStiffness
         ),
-        label = "capsuleItemBg"
+        label = "capsuleItemMagnify"
     )
-    val contentColor = if (selected) Color(0xFF0A0E17) else Color.White.copy(alpha = 0.85f)
+    val contentColor = if (selected) glass.accent
+    else if (glass.isDark) Color.White.copy(alpha = 0.85f)
+    else Color(0xFF1A2233).copy(alpha = 0.85f)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(BeamTokens.ShapeCapsule)
-            .background(Color.White.copy(alpha = bgAlpha))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 7.dp)
+            // Fixed uniform slot (see BeamCapsuleNavBar): same width
+            // and height for every item, so the lens never changes
+            // shape between tabs. 50dp = 7 pad + 20 icon + 2 gap +
+            // 14 label + 7 pad; icon-only mode centres in the same
+            // 50dp so the capsule height never jumps.
+            .width(itemWidth)
+            .height(50.dp)
+            .padding(horizontal = 4.dp, vertical = 7.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(
+            2.dp,
+            Alignment.CenterVertically
+        )
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = contentColor,
-            modifier = Modifier.size(BeamTokens.IconMedium)
+            modifier = Modifier
+                .size(BeamTokens.IconMedium)
+                .graphicsLayer {
+                    scaleX = magnify
+                    scaleY = magnify
+                }
         )
-        Text(
-            text = label,
-            color = contentColor,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1
-        )
+        if (showLabel) {
+            Text(
+                text = label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 

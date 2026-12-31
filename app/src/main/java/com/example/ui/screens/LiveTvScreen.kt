@@ -730,7 +730,23 @@ private fun CategoryRow(
             .fillMaxWidth()
             .height(42.dp)
             .clip(shape)
-            .background(if (selected) glass.accent else Color.Transparent, shape)
+            .background(
+                if (selected) {
+                    // Light mode: white fill/text on a white panel was
+                    // invisible (device photo 2026-12-31); accent tint instead.
+                    if (glass.isDark) Color.White.copy(alpha = 0.16f)
+                    else glass.accent.copy(alpha = 0.14f)
+                } else Color.Transparent,
+                shape
+            )
+            .border(
+                width = BeamTokens.Hairline,
+                color = if (selected) {
+                    if (glass.isDark) Color.White.copy(alpha = 0.22f)
+                    else glass.accent.copy(alpha = 0.35f)
+                } else Color.Transparent,
+                shape = shape
+            )
             .tvClickable(shape = shape, focusedScale = 1.02f, onClick = onClick)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -741,7 +757,7 @@ private fun CategoryRow(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
-            color = if (selected) Color.White else glass.textSecondary,
+            color = if (selected && glass.isDark) Color.White else if (selected) glass.textPrimary else glass.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -752,7 +768,7 @@ private fun CategoryRow(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             ),
-            color = if (selected) Color.White else glass.textNumber
+            color = if (selected && glass.isDark) Color.White else if (selected) glass.textPrimary else glass.textNumber
         )
     }
 }
@@ -928,7 +944,23 @@ private fun ChannelListRow(
             .fillMaxWidth()
             .height(40.dp)
             .clip(shape)
-            .background(if (selected) glass.accent else Color.Transparent, shape)
+            .background(
+                if (selected) {
+                    // Light mode: white fill/text on a white panel was
+                    // invisible (device photo 2026-12-31); accent tint instead.
+                    if (glass.isDark) Color.White.copy(alpha = 0.16f)
+                    else glass.accent.copy(alpha = 0.14f)
+                } else Color.Transparent,
+                shape
+            )
+            .border(
+                width = BeamTokens.Hairline,
+                color = if (selected) {
+                    if (glass.isDark) Color.White.copy(alpha = 0.22f)
+                    else glass.accent.copy(alpha = 0.35f)
+                } else Color.Transparent,
+                shape = shape
+            )
             .tvClickable(shape = shape, focusedScale = 1.02f, onClick = onClick)
             .padding(start = 8.dp, end = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -936,8 +968,10 @@ private fun ChannelListRow(
     ) {
         Text(
             text = channel.num.toString(),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (selected) Color.White else glass.textNumber,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            ),
+            color = if (selected && glass.isDark) Color.White else if (selected) glass.textPrimary else glass.textNumber,
             maxLines = 1,
             modifier = Modifier.width(30.dp)
         )
@@ -946,7 +980,7 @@ private fun ChannelListRow(
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             ),
-            color = if (selected) Color.White else glass.textPrimary,
+            color = if (selected && glass.isDark) Color.White else glass.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -958,7 +992,7 @@ private fun ChannelListRow(
             Icon(
                 imageVector = if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 contentDescription = stringResource(R.string.cd_favorite),
-                tint = if (favorite) glass.liveRed else if (selected) Color.White else glass.textSecondary,
+                tint = if (favorite) glass.liveRed else if (selected && glass.isDark) Color.White else if (selected) glass.accent else glass.textSecondary,
                 modifier = Modifier.size(16.dp)
             )
         }

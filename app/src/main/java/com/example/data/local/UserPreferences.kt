@@ -356,4 +356,5 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun clearRecentSearches() {
         context.beamDataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
     }
+
 }
