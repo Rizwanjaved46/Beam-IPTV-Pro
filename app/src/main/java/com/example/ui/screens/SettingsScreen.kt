@@ -462,7 +462,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .testTag("settings_privacy_link")
                     .tvClickable(shape = RoundedCornerShape(10.dp)) {
-                        uriHandler.openUri("https://github.com/Rizwanjaved46/Beam-IPTV-Pro#privacy")
+                        uriHandler.openUri("https://github.com/Rizwanjaved46/Cine-IPTV#privacy")
                     }
                     .padding(vertical = 4.dp)
             )

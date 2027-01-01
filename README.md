@@ -15,9 +15,10 @@
 
 <p align="center"><em>Design and created by Rizwan Javed</em></p>
 
-> Formerly Beam-IPTV Pro. The app was renamed to **Cine IPTV** with a new
-> electric-blue ribbon play logo; the repository, applicationId, signing key
-> and update source are unchanged, so existing installs update in place.
+> Formerly Beam-IPTV Pro. The app and repository were renamed to
+> **Cine IPTV** with a new electric-blue ribbon play logo; the
+> applicationId and signing key are unchanged, so existing installs
+> update in place.
 
 ## What's new in v1.1.0
 
@@ -80,7 +81,7 @@
   - Only three permissions: `INTERNET`, `ACCESS_NETWORK_STATE` and
     `WAKE_LOCK` — no storage, location, camera, microphone or overlay.
 - **Built-in updates**
-  - Checks [GitHub Releases](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases)
+  - Checks [GitHub Releases](https://github.com/Rizwanjaved46/Cine-IPTV/releases)
     on launch or manually via **Settings → Check for Updates**, and opens
     verified HTTPS release links in your browser/downloader.
 
@@ -89,7 +90,7 @@
 ## Installation
 
 1. Download the latest `.apk` from the
-   [Releases page](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases)
+   [Releases page](https://github.com/Rizwanjaved46/Cine-IPTV/releases)
    (if you downloaded a `.zip`, extract the `.apk` first).
 2. Install it on your Android phone, tablet, or Android TV device. You may
    need to allow installs from your browser/file manager once.
@@ -118,8 +119,8 @@
 ## Building from Source
 
 ```bash
-git clone https://github.com/Rizwanjaved46/Beam-IPTV-Pro.git
-cd Beam-IPTV-Pro
+git clone https://github.com/Rizwanjaved46/Cine-IPTV.git
+cd Cine-IPTV
 ./gradlew assembleDebug
 ```
 
