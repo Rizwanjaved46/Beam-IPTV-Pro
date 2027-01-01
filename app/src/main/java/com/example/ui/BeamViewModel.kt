@@ -67,6 +67,8 @@ enum class SearchFilter(val label: String) {
 }
 
 enum class CatalogSortMode(val label: String) {
+    // Patch 14: provider's own order, exactly as fetched.
+    DEFAULT("Default"),
     LATEST("Latest"),
     PRIORITY("Priority"),
     RATING("Top Rated"),
@@ -125,7 +127,9 @@ class BeamViewModel(private val container: AppContainer) : ViewModel() {
     val playerState: StateFlow<PlayerUiState> = player.state
 
     // Navigation state
-    private val _selectedTab = MutableStateFlow(BeamTab.LIVE_TV)
+    // Patch 19: cold launch / fresh login lands on Home, not
+    // Live TV. In-session tab choice is untouched (selectTab).
+    private val _selectedTab = MutableStateFlow(BeamTab.HOME)
     val selectedTab: StateFlow<BeamTab> = _selectedTab.asStateFlow()
 
     private val _showSettings = MutableStateFlow(false)
@@ -163,13 +167,13 @@ class BeamViewModel(private val container: AppContainer) : ViewModel() {
     private val _selectedSeriesCategory = MutableStateFlow(CATEGORY_ALL)
     val selectedSeriesCategory: StateFlow<String> = _selectedSeriesCategory.asStateFlow()
 
-    private val _vodSortMode = MutableStateFlow(CatalogSortMode.LATEST)
+    private val _vodSortMode = MutableStateFlow(CatalogSortMode.DEFAULT)
     val vodSortMode: StateFlow<CatalogSortMode> = _vodSortMode.asStateFlow()
 
     private val _vodDateFilter = MutableStateFlow(UploadDateFilter.ALL_DATES)
     val vodDateFilter: StateFlow<UploadDateFilter> = _vodDateFilter.asStateFlow()
 
-    private val _seriesSortMode = MutableStateFlow(CatalogSortMode.LATEST)
+    private val _seriesSortMode = MutableStateFlow(CatalogSortMode.DEFAULT)
     val seriesSortMode: StateFlow<CatalogSortMode> = _seriesSortMode.asStateFlow()
 
     private val _seriesDateFilter = MutableStateFlow(UploadDateFilter.ALL_DATES)
@@ -641,6 +645,8 @@ class BeamViewModel(private val container: AppContainer) : ViewModel() {
             repo.clearAllCache()
             repo.prefs.clearAccount()
             _selectedLiveChannel.value = null
+            _selectedTab.value = BeamTab.HOME
+            _showSettings.value = false
             _showAccountModal.value = false
             _loginSyncActive.value = false
             _loginSyncCompleted.value = false
@@ -1003,6 +1009,7 @@ class BeamViewModel(private val container: AppContainer) : ViewModel() {
     // Preferences
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { repo.prefs.setThemeMode(mode) }
     fun setAccentSwatch(swatch: AccentSwatch) = viewModelScope.launch { repo.prefs.setAccentSwatch(swatch) }
+    fun setNavLabelMode(mode: com.example.data.local.NavLabelMode) = viewModelScope.launch { repo.prefs.setNavLabelMode(mode) }
     fun setGlassTheme(theme: GlassTheme) = viewModelScope.launch { repo.prefs.setGlassTheme(theme) }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { repo.prefs.setDynamicColor(enabled) }
     fun setAuroraBackground(enabled: Boolean) = viewModelScope.launch { repo.prefs.setAuroraBackground(enabled) }

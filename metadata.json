@@ -1,5 +1,5 @@
 {
-  "name": "Beam IPTV",
+  "name": "Cine IPTV",
   "description": "Lightweight landscape-first Xtream Codes IPTV player with Live TV split view, EPG guide with catch-up, Movies, Series, Continue Watching, smart search, and adaptive Media3 ExoPlayer playback.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

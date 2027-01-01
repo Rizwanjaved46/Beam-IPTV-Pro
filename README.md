@@ -1,62 +1,119 @@
-# Beam-IPTV Pro
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/src/main/res/drawable-nodpi/cine_wordmark_dark.png">
+    <img alt="Cine IPTV" src="app/src/main/res/drawable-nodpi/cine_wordmark_light.png" width="420">
+  </picture>
+</p>
 
-A modern, fast **Liquid Glass** IPTV player built natively for **Android phones, tablets, and Android TV**.
+<h1 align="center">Cine IPTV</h1>
 
-> **Design and created by Rizwan Javed**
+<p align="center">
+  A premium <strong>Liquid Glass</strong> Xtream Codes player for
+  <strong>Android phones, tablets, and Android TV</strong> — landscape-first,
+  fast, and built natively in Kotlin + Jetpack Compose.
+</p>
+
+<p align="center"><em>Design and created by Rizwan Javed</em></p>
+
+> Formerly Beam-IPTV Pro. The app was renamed to **Cine IPTV** with a new
+> electric-blue ribbon play logo; the repository, applicationId, signing key
+> and update source are unchanged, so existing installs update in place.
+
+## What's new in v1.1.0
+
+- **Renamed to Cine IPTV** with the electric-blue ribbon play logo, smaller
+  centred launcher icon, blank landscape launch into the logo animation,
+  and landing on **Home**.
+- **Animated Liquid Glass nav** — locked capsule, single hovering lens,
+  custom animated icons, selected-label / icons-only modes, Live-red.
+- **Live TV** — one-line channel + EPG header, frosted EPG dropdown over a
+  bigger borderless 16:9 player, compact category/channel panel.
+- **Movies & Series** — Category + Search header, Default provider order,
+  two full rows of five proper posters with names at the bottom, faster
+  Series poster loading (sized decode, prefetch, larger cache).
+- **Player** — round seek dot, compact frosted Audio / Subtitles / Quality
+  menus.
+- **Home** — compact welcome strip, Continue Watching shifted up.
+- Six glass themes, expiry pill, and a no-behaviour-change code cleanup.
 
 ---
 
 ## Features
 
 - **Live TV, Movies & Series (Xtream Codes)**
-  - MPEG-TS live streaming with Grid & Split View modes, favorites, and expandable inline EPG (with catch-up support where provided).
-  - Movies and Series catalogs with **latest-first sorting**, upload date filters (`24h`, `7d`, `30d`, `This Year`), and Netflix/Prime prioritization.
-  - First-time login screen with custom profile name, animated catalog sync, and personalized home greeting.
-- **Smooth, Netflix-Style Player**
-  - Borderless vertical brightness (left edge) and volume (right edge) swipe bars that auto-hide smoothly.
-  - Double-tap left/right to rewind or fast-forward ±10s with expanding ripple feedback and cumulative counter.
-  - Smart auto-recovery for Live TV and VOD across alternate stream paths, HTTP engines, container formats, and player User-Agents.
-  - Subtitles, audio track switching, video quality selection, aspect ratio modes (`Fit` / `Fill` / `Zoom`), and native **Picture-in-Picture (PiP)**.
-- **Liquid Glass UI & Android TV Ready**
-  - Pre-blurred Aurora Glass wallpaper with theme-aware Dark, Midnight Glass, AMOLED, Light, and System modes plus accent swatches.
-  - Fluid transitions across navigation rail, category sidebars, tabs, detail views, and fullscreen player.
-  - Full **Android TV Leanback** support with TV banner and **D-pad remote** navigation (including channel up/down, seek, and play/pause shortcuts).
-- **Security & Minimal Permissions**
-  - Login credentials (`serverUrl`, `username`, `password`) are encrypted locally using the hardware-backed **Android Keystore (AES-256-GCM)**.
-  - Saved preferences and the local catalog database (channels, favorites, watch history) are excluded from Android cloud backups and device transfers.
-  - Requests only `INTERNET` and `ACCESS_NETWORK_STATE` — no storage, location, camera, microphone, or overlay permissions.
-- **Built-In GitHub Releases Updates**
-  - Automatically checks [Rizwanjaved46/Beam-IPTV-Pro Releases](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases) on launch or manually via **Settings → Check for Updates**.
-  - Supports both `.apk` and `.zip` release assets and opens verified HTTPS GitHub links safely in your browser/system downloader.
+  - MPEG-TS live streaming with Grid & Split View, favorites, and inline
+    EPG with catch-up support where your provider offers it.
+  - Live channel panel with a one-line channel + EPG header and a frosted
+    programme dropdown that floats over the player — the video never shrinks.
+  - Movies and Series catalogs with a one-line Category pill + Search
+    header in **Default provider order**,
+    two full rows of five posters with names at the bottom.
+  - Continue Watching, smart search, favorites (Favs), and a personalized
+    home greeting with your profile name.
+  - Subscription expiry pill in the header (turns red in the final 7 days).
+- **Animated Liquid Glass navigation**
+  - Locked, centred glass capsule with a single hovering lens, dot indicator
+    and custom animated icons — Home, Live TV, Movies, Series, Favs,
+    Settings, Refresh and Profile.
+  - Selected-label or icons-only modes; Live glows red when selected.
+  - Six glass themes (Graphite, Frosted, Silk, Ceramic, Velvet, Liquid
+    Chrome) over an Aurora backdrop, light and dark, with accent colours.
+  - Camera-notch / pill-cutout aware in both landscape rotations.
+- **Cinematic player**
+  - Round-dot seek bar with played / buffered / remaining sections, compact
+    frosted Audio, Subtitles, Quality and Aspect menus.
+  - Borderless brightness (left edge) and volume (right edge) swipe bars,
+    double-tap ±10s seek with ripple feedback, gestures and PiP.
+  - Subtitle and audio-track switching, quality selection, aspect modes
+    (`Fit` / `Fill` / `Zoom`), and smart auto-recovery across alternate
+    stream paths, containers and player User-Agents.
+- **Android TV ready**
+  - Leanback launcher banner, full D-pad navigation, channel up/down,
+    seek and play/pause remote shortcuts, and a weak-TV glass tier so
+    low-end boxes stay smooth.
+- **Private by design**
+  - Credentials are encrypted locally with the hardware-backed
+    **Android Keystore (AES-256-GCM)** and never leave your device except to
+    your own provider.
+  - Catalog database and preferences are excluded from cloud backup and
+    device transfer.
+  - Only three permissions: `INTERNET`, `ACCESS_NETWORK_STATE` and
+    `WAKE_LOCK` — no storage, location, camera, microphone or overlay.
+- **Built-in updates**
+  - Checks [GitHub Releases](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases)
+    on launch or manually via **Settings → Check for Updates**, and opens
+    verified HTTPS release links in your browser/downloader.
 
 ---
 
 ## Installation
 
-1. Download the latest release from the [Releases page](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases).
-2. If downloading a `.zip` file, extract it first to get the `.apk`.
-3. Install the `.apk` on your Android phone, tablet, or Android TV device.
-4. Launch **Beam-IPTV Pro**, enter your profile name and Xtream Codes server credentials, and wait for the initial catalog sync to finish.
-
----
+1. Download the latest `.apk` from the
+   [Releases page](https://github.com/Rizwanjaved46/Beam-IPTV-Pro/releases)
+   (if you downloaded a `.zip`, extract the `.apk` first).
+2. Install it on your Android phone, tablet, or Android TV device. You may
+   need to allow installs from your browser/file manager once.
+3. Launch **Cine IPTV**, enter your profile name and your Xtream Codes
+   server credentials, and let the first catalog sync finish.
+4. Updating: install the new APK over the old one — your login, favorites
+   and watch history are kept.
 
 ## Requirements
 
-- **Android 7.0 (API 24)** or higher
-- Valid Xtream Codes IPTV account (Beam IPTV does **not** provide, host, or include any channels, movies, or playlists)
+- **Android 7.0 (API 24)** or higher (phone, tablet, or Android TV)
+- A valid Xtream Codes IPTV account from your own provider — Cine IPTV
+  does **not** provide, host, or include any channels, movies, or playlists
 
 ---
 
 ## Tech Stack
 
-- **Kotlin** & **Jetpack Compose** (Material Design 3)
-- **Media3 ExoPlayer** for video/audio playback
+- **Kotlin** & **Jetpack Compose** (Material Design 3), landscape-first
+- **Media3 ExoPlayer** for Live/VOD playback
 - **OkHttp** (IPv4-first DNS, dedicated Live TV & pooled VOD clients)
-- **Room** local database for fast offline catalog browsing & EPG caching
+- **Room** local database for offline catalog browsing & EPG caching
 - **DataStore Preferences** + **Android Keystore (AES-256-GCM)**
-- **Coil** for poster & channel logo loading
-
----
+- **Coil** for poster & channel-logo loading
 
 ## Building from Source
 
@@ -66,11 +123,17 @@ cd Beam-IPTV-Pro
 ./gradlew assembleDebug
 ```
 
+On Windows use `.\gradlew.bat assembleDebug`. Release builds are signed
+with the maintainer's upload key (supplied via environment variables, never
+committed), so a self-built release will not install over the official one.
+
 ---
 
 ## Disclaimer
 
-Beam IPTV is strictly a media player application. It does not supply, endorse, or stream any media content. Users must provide their own legally authorized IPTV subscription or server credentials.
+Cine IPTV is strictly a media player application. It does not supply,
+endorse, or stream any media content. Users must provide their own legally
+authorized IPTV subscription or server credentials.
 
 ---
 

@@ -1,5 +1,6 @@
 ﻿package com.example
 
+import android.content.pm.ActivityInfo
 import android.app.PictureInPictureParams
 import android.content.Intent
 
@@ -23,15 +24,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -60,6 +61,7 @@ import androidx.compose.ui.Alignment
 import com.example.ui.components.BeamTab
 import com.example.ui.components.BeamTopHeaderBar
 import com.example.ui.screens.AccountProfileModal
+import com.example.ui.screens.CineCatalogControls
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.FullscreenPlayerScreen
 import com.example.ui.screens.HomeScreen
@@ -75,6 +77,8 @@ import com.example.ui.theme.BeamIptvTheme
 import com.example.ui.theme.LocalBeamGlass
 import com.example.data.network.GitHubUpdateChecker
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 
 class MainActivity : ComponentActivity() {
     private val viewModel: BeamViewModel by viewModels {
@@ -85,6 +89,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Reinforce the manifest sensorLandscape before first
+        // content frame, so launch never draws portrait first
+        // and rotates into landscape (Rizwan video). Both
+        // landscape sides stay allowed for cutout placement.
+        requestedOrientation =
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         enableEdgeToEdge()
         // Batch 6: background edge-to-edge into notch/pill cutout (short
         // edges in landscape); content is inset via safeDrawing below, so
@@ -201,15 +211,11 @@ private fun BeamAppRoot(
 
     val vodCategories by viewModel.vodCategories.collectAsStateWithLifecycle()
     val selectedVodCat by viewModel.selectedVodCategory.collectAsStateWithLifecycle()
-    val vodSortMode by viewModel.vodSortMode.collectAsStateWithLifecycle()
-    val vodDateFilter by viewModel.vodDateFilter.collectAsStateWithLifecycle()
     val vodItems by viewModel.filteredVodItems.collectAsStateWithLifecycle()
     val activeVodDetail by viewModel.activeVodDetail.collectAsStateWithLifecycle()
 
     val seriesCategories by viewModel.seriesCategories.collectAsStateWithLifecycle()
     val selectedSeriesCat by viewModel.selectedSeriesCategory.collectAsStateWithLifecycle()
-    val seriesSortMode by viewModel.seriesSortMode.collectAsStateWithLifecycle()
-    val seriesDateFilter by viewModel.seriesDateFilter.collectAsStateWithLifecycle()
     val seriesItems by viewModel.filteredSeriesItems.collectAsStateWithLifecycle()
     val activeSeriesDetail by viewModel.activeSeriesDetail.collectAsStateWithLifecycle()
     val activeSeriesEpisodes by viewModel.activeSeriesEpisodes.collectAsStateWithLifecycle()
@@ -360,27 +366,89 @@ private fun BeamAppRoot(
                 val uiModeManager = context.getSystemService(android.content.Context.UI_MODE_SERVICE) as? UiModeManager
                 uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
+            // Nav capsule centres on the FULL physical screen
+            // width, equal distance from both ends in both
+            // landscape rotations: it is a sibling OUTSIDE the
+            // safeDrawing-inset content box, so the asymmetric
+            // camera-pill inset cannot shift it off-centre.
+            // Content keeps safeDrawing exactly as before.
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val density = LocalDensity.current
+                val layoutDirection = LocalLayoutDirection.current
+                val cutoutLeft = with(density) {
+                    WindowInsets.displayCutout
+                        .getLeft(density, layoutDirection).toDp()
+                }
+                val cutoutRight = with(density) {
+                    WindowInsets.displayCutout
+                        .getRight(density, layoutDirection).toDp()
+                }
+                val safeTop = with(density) {
+                    WindowInsets.safeDrawing.getTop(density).toDp()
+                }
+                val safeBottom = with(density) {
+                    WindowInsets.safeDrawing.getBottom(density).toDp()
+                }
+                // Never overlap the camera pill: if a centred
+                // 640dp capsule would end within cutout+16dp on
+                // the pill side, shrink it symmetrically (centres
+                // and lens scale inside BeamCapsuleNavBar) instead
+                // of shifting it off-centre.
+                val navMaxWidth = if (isTv) 640.dp else
+                    (maxWidth - (maxOf(cutoutLeft, cutoutRight) + 16.dp) * 2)
+                        .coerceIn(0.dp, 640.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            top = if (isTv) 64.dp else 0.dp,
-                            // Locked bottom capsule (58dp) + margin:
+                            top = if (isTv) 88.dp else 0.dp,
+                            // Animated Nav capsule (72dp) + margin + breathing:
                             // content ends above it, never buried.
-                            bottom = if (isTv) 0.dp else 74.dp
+                            bottom = if (isTv) 0.dp else 88.dp
                         ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BeamTopHeaderBar(
                         account = prefs.account,
                         onOpenSearch = viewModel::openSearch,
-                        onOpenAccount = viewModel::openAccountModal
+                        onOpenAccount = viewModel::openAccountModal,
+                        // Patch 20 (Rizwan, approved preview):
+                        // Movies/Series header is Category pill
+                        // + Search + Cine logo + green pill
+                        // only. Sort/Uploaded UI removed;
+                        // provider (Default) order internally.
+                        // Patch 23: header stays IDENTICAL on
+                        // detail views - swapping Category out
+                        // mid-transition resized Search and read
+                        // as a double/ghost header. One header.
+                        catalogControls = when {
+                            showSettings -> null
+                            selectedTab == BeamTab.MOVIES -> {
+                                {
+                                    CineCatalogControls(
+                                        categories = vodCategories,
+                                        selectedCategoryId = selectedVodCat,
+                                        onSelectCategory = viewModel::selectVodCategory,
+                                    )
+                                }
+                            }
+                            selectedTab == BeamTab.SERIES -> {
+                                {
+                                    CineCatalogControls(
+                                        categories = seriesCategories,
+                                        selectedCategoryId = selectedSeriesCat,
+                                        onSelectCategory = viewModel::selectSeriesCategory,
+                                    )
+                                }
+                            }
+                            else -> null
+                        }
                     )
 
                     Box(modifier = Modifier.weight(1f)) {
@@ -388,11 +456,17 @@ private fun BeamAppRoot(
                         AnimatedContent(
                             targetState = contentRoute,
                             transitionSpec = {
-                                (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
-                                    slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 28 } +
-                                    scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = 0.985f)) togetherWith
-                                    (fadeOut(tween(180, easing = FastOutSlowInEasing)) +
-                                        slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { -it / 40 })
+                                // Patch 17: NO exit animation. The
+                                // old screen fading/sliding out
+                                // under the new one was the
+                                // crossfade ghost on every tab
+                                // change (Live->Movies etc.).
+                                // Old content leaves instantly;
+                                // new content fades/rises in
+                                // clean over the canvas.
+                                (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 36 }) togetherWith
+                                    ExitTransition.None
                             },
                             label = "mainContentTransition"
                         ) { route ->
@@ -412,6 +486,7 @@ private fun BeamAppRoot(
                                     onSetThemeMode = viewModel::setThemeMode,
                                     onSetAccentSwatch = viewModel::setAccentSwatch,
                                     onSetGlassTheme = viewModel::setGlassTheme,
+                                    onSetNavLabelMode = viewModel::setNavLabelMode,
                                     onSetDynamicColor = viewModel::setDynamicColor,
                                     onSetAuroraBackground = viewModel::setAuroraBackground,
                                     onSetBufferProfile = viewModel::setBufferProfile,
@@ -435,9 +510,7 @@ private fun BeamAppRoot(
                                         onPlayLiveChannel = { ch ->
                                             viewModel.selectTab(BeamTab.LIVE_TV)
                                             viewModel.selectAndPreviewChannel(ch, openFullscreen = false)
-                                        },
-                                        onOpenLiveTv = { viewModel.selectTab(BeamTab.LIVE_TV) },
-                                        onOpenAccountModal = viewModel::openAccountModal
+                                        }
                                     )
                                     BeamTab.LIVE_TV -> {
                                         val playerState by viewModel.playerState.collectAsStateWithLifecycle()
@@ -471,14 +544,10 @@ private fun BeamAppRoot(
                                     BeamTab.MOVIES -> MoviesScreen(
                                         categories = vodCategories,
                                         selectedCategoryId = selectedVodCat,
-                                        sortMode = vodSortMode,
-                                        dateFilter = vodDateFilter,
                                         items = vodItems,
                                         favoriteIds = favVodIds,
                                         activeDetail = activeVodDetail,
                                         onSelectCategory = viewModel::selectVodCategory,
-                                        onSelectSortMode = viewModel::setVodSortMode,
-                                        onSelectDateFilter = viewModel::setVodDateFilter,
                                         onOpenDetail = viewModel::openVodDetail,
                                         onCloseDetail = viewModel::closeVodDetail,
                                         onPlayVod = { v -> viewModel.playVod(v, resumeFromSaved = true) },
@@ -488,15 +557,11 @@ private fun BeamAppRoot(
                                     BeamTab.SERIES -> SeriesScreen(
                                         categories = seriesCategories,
                                         selectedCategoryId = selectedSeriesCat,
-                                        sortMode = seriesSortMode,
-                                        dateFilter = seriesDateFilter,
                                         items = seriesItems,
                                         favoriteIds = favSeriesIds,
                                         activeDetail = activeSeriesDetail,
                                         episodes = activeSeriesEpisodes,
                                         onSelectCategory = viewModel::selectSeriesCategory,
-                                        onSelectSortMode = viewModel::setSeriesSortMode,
-                                        onSelectDateFilter = viewModel::setSeriesDateFilter,
                                         onOpenDetail = viewModel::openSeriesDetail,
                                         onCloseDetail = viewModel::closeSeriesDetail,
                                         onPlayEpisode = { s, ep -> viewModel.playEpisode(s, ep, resumeFromSaved = true) },
@@ -529,10 +594,12 @@ private fun BeamAppRoot(
 
                     } // content Box
                 } // Column
-                // Locked capsule nav, sibling of the Column in the
-                // outer Box: bottom-centred on touch, top-centred on
-                // TV. Always visible; no drag/collapse/idle fade
-                // (B-orb removed 2026-12-31, Rizwan's call).
+                } // safeDrawing content Box
+                // Locked capsule nav, sibling of the inset content
+                // box in the full-width outer box: bottom-centred
+                // on the physical screen on touch, top-centred on
+                // TV. Bottom margin unchanged (safe bottom + 8dp
+                // shell padding + 4dp). Always visible and locked.
                 BeamCapsuleNavBar(
                     selectedTab = selectedTab,
                     isSettingsActive = showSettings,
@@ -540,12 +607,19 @@ private fun BeamAppRoot(
                     onSelectTab = viewModel::selectTab,
                     onRefreshDb = viewModel::triggerFullSync,
                     onOpenSettings = viewModel::openSettings,
+                    labelMode = prefs.navLabelMode,
+                    isTv = isTv,
+                    maxCapsuleWidth = navMaxWidth,
+                    onOpenProfile = viewModel::openAccountModal,
                     modifier = Modifier
                         .align(
                             if (isTv) Alignment.TopCenter
                             else Alignment.BottomCenter
                         )
-                        .padding(bottom = if (isTv) 0.dp else 4.dp)
+                        .padding(
+                            top = if (isTv) safeTop + 8.dp else 0.dp,
+                            bottom = if (isTv) 0.dp else safeBottom + 12.dp
+                        )
                 )
             }
         }

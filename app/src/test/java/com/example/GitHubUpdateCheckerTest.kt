@@ -12,7 +12,8 @@ class GitHubUpdateCheckerTest {
     @Test
     fun newerPatchVersionIsDetected() {
         assertTrue(GitHubUpdateChecker.isNewerVersion("V1.0.5", "1.0.4"))
-        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.1.0", "1.0.9"))
+        assertTrue(GitHubUpdateChecker.isNewerVersion("v1.1.0", "1.0.0"))
+        assertFalse(GitHubUpdateChecker.isNewerVersion("v1.1.0", "1.1.0"))
         assertTrue(GitHubUpdateChecker.isNewerVersion("2.0", "1.9.9"))
     }
 

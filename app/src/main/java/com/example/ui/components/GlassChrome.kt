@@ -6,19 +6,25 @@ import android.content.ContextWrapper
 import android.view.WindowManager
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,15 +35,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +52,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,31 +68,34 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.AccountProfile
+import com.example.data.local.NavLabelMode
 import com.example.ui.theme.BeamTokens
 import com.example.ui.theme.LocalBeamGlass
 import com.example.ui.theme.beamGlassSheen
 import java.text.SimpleDateFormat
-import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
@@ -138,16 +147,12 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-enum class BeamTab(
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
-) {
-    HOME("Home", BeamNavIcons.HomeFilled, BeamNavIcons.HomeOutline),
-    LIVE_TV("Live TV", BeamNavIcons.LiveFilled, BeamNavIcons.LiveOutline),
-    MOVIES("Movies", BeamNavIcons.MoviesFilled, BeamNavIcons.MoviesOutline),
-    SERIES("Series", Icons.Rounded.Subscriptions, Icons.Rounded.Subscriptions),
-    FAVORITES("Favorites", BeamNavIcons.FavoritesFilled, BeamNavIcons.FavoritesOutline)
+enum class BeamTab(val label: String, val glyph: BeamNavGlyph) {
+    HOME("Home", BeamNavGlyph.HOME),
+    LIVE_TV("Live TV", BeamNavGlyph.LIVE_TV),
+    MOVIES("Movies", BeamNavGlyph.MOVIES),
+    SERIES("Series", BeamNavGlyph.SERIES),
+    FAVORITES("Favs", BeamNavGlyph.FAVS)
 }
 
 @Composable
@@ -304,7 +309,8 @@ fun BeamNavigationRail(
             ).forEach { tab ->
                 val isSelected = !isSettingsActive && selectedTab == tab
                 RailItemButton(
-                    icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                    glyph = tab.glyph,
+                    iconSelected = isSelected,
                     label = tab.label,
                     selected = isSelected,
                     expandFraction = expandFraction,
@@ -320,7 +326,8 @@ fun BeamNavigationRail(
         )
 
         RailItemButton(
-            icon = BeamNavIcons.Refresh,
+            glyph = BeamNavGlyph.REFRESH,
+            iconSelected = false,
             label = if (isSyncing) "Syncing..." else stringResource(R.string.nav_refresh_db),
             selected = false,
             expandFraction = expandFraction,
@@ -330,7 +337,8 @@ fun BeamNavigationRail(
         )
 
         RailItemButton(
-            icon = BeamNavIcons.SettingsOutline,
+            glyph = BeamNavGlyph.SETTINGS,
+            iconSelected = isSettingsActive,
             label = stringResource(R.string.nav_settings),
             selected = isSettingsActive,
             expandFraction = expandFraction,
@@ -458,7 +466,8 @@ private fun labelAlpha(expandFraction: Float): Float =
 
 @Composable
 private fun RailItemButton(
-    icon: ImageVector,
+    glyph: BeamNavGlyph,
+    iconSelected: Boolean,
     label: String,
     selected: Boolean,
     expandFraction: Float,
@@ -569,9 +578,9 @@ private fun RailItemButton(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
+                BeamNavIcon(
+                    glyph = glyph,
+                    selected = iconSelected,
                     tint = iconTint ?: if (selected) Color.White else glass.textPrimary.copy(alpha = 0.92f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -606,14 +615,25 @@ fun BeamTopHeaderBar(
     account: AccountProfile,
     onOpenSearch: () -> Unit,
     onOpenAccount: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Patch 20 (Rizwan, approved preview): on Movies/Series
+    // this header line is Category pill + Search + Cine logo
+    // + green pill ONLY (Sort/Uploaded removed, provider
+    // order internally). Null on every other tab, where the
+    // header is exactly as before.
+    catalogControls: (@Composable RowScope.() -> Unit)? = null
 ) {
     val glass = LocalBeamGlass.current
     val pillShape = RoundedCornerShape(24.dp)
-    val expiryText = formatAccountStatus(account)
 
+    // Patch 20: with Sort/Uploaded gone the line is roomy
+    // again - full-size logo on phone; TV width (~928dp,
+    // scaled type) keeps a slightly tighter logo. Category
+    // and Search flex (category ellipsises first).
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val compactHeader = catalogControls != null && maxWidth < 950.dp
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(pillShape)
@@ -639,15 +659,37 @@ fun BeamTopHeaderBar(
             )
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = if (catalogControls != null) {
+            // Search sits right beside Category (Rizwan);
+            // logo + green pill stay in the right cluster.
+            Arrangement.spacedBy(6.dp)
+        } else {
+            Arrangement.Start
+        }
     ) {
-        // Global search pill
+        // Patch 20 order: Category pill first, then Search,
+        // then wordmark + expiry pill right cluster (logo
+        // next to green pill). Other tabs: search left as
+        // before. Flex weights absorb both rotations,
+        // light/dark and TV, so nothing overlaps.
+        if (catalogControls != null) {
+            catalogControls()
+        }
+
+        Box(
+            modifier = if (catalogControls != null) {
+                Modifier.weight(1.4f)
+            } else {
+                Modifier.weight(1f)
+            },
+            contentAlignment = Alignment.CenterStart
+        ) {
         Row(
             modifier = Modifier
                 .testTag("header_search_pill")
-                .weight(1f, fill = false)
                 .minimumInteractiveComponentSize()
-                .width(300.dp)
+                .widthIn(max = if (catalogControls != null) 520.dp else 280.dp)
+                .fillMaxWidth()
                 .height(34.dp)
                 .clip(RoundedCornerShape(50))
                 .background(glass.searchFill)
@@ -671,82 +713,92 @@ fun BeamTopHeaderBar(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        }
 
-        // Centered Beam Pro wordmark (Rizwan's PNG, theme-aware:
+        // Cine IPTV wordmark, right cluster with expiry pill (blue play + Cine IPTV, theme-aware:
         // the dark variant carries light text for dark themes)
         Image(
             painter = painterResource(
                 id = if (glass.isDark) {
-                    R.drawable.beam_wordmark_dark
+                    R.drawable.cine_wordmark_dark
                 } else {
-                    R.drawable.beam_wordmark_light
+                    R.drawable.cine_wordmark_light
                 }
             ),
-            contentDescription = "Beam IPTV Pro",
+            contentDescription = "Cine IPTV",
             contentScale = ContentScale.Fit,
+            // Patch 14 size kept; Patch 16 moves it beside
+            // the expiry pill with a fixed 12dp gap.
             modifier = Modifier
-                .padding(horizontal = 12.dp)
-                .height(30.dp)
+                .width(if (compactHeader) 118.dp else 148.dp)
+                .height(40.dp)
         )
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Live account status pill
-            val isActive = account.isConfigured && !account.status.equals("Expired", ignoreCase = true)
-            val statusColor = if (isActive) glass.statusGreen else glass.textSecondary
-            val statusFill = if (isActive) glass.statusGreenFill else glass.searchFill
-            Row(
-                modifier = Modifier
-                    .testTag("header_account_status_pill")
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(statusFill)
-                    .border(0.5.dp, statusColor, RoundedCornerShape(16.dp))
-                    .tvClickable(shape = RoundedCornerShape(16.dp), focusedScale = 1.04f, onClick = onOpenAccount)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(statusColor)
-                )
-                Text(
-                    text = expiryText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = glass.textPrimary,
-                    maxLines = 1
-                )
-            }
+        if (catalogControls == null) {
+            Spacer(modifier = Modifier.width(12.dp))
+        }
 
-            // Liquid-glass account avatar button
-            Box(
-                modifier = Modifier
-                    .testTag("header_account_avatar")
-                    .minimumInteractiveComponentSize()
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(glass.linkCyan.copy(alpha = 0.55f), glass.accent)
-                        ),
-                        CircleShape
+        // Profile lives only in bottom nav (Patch 11) — no
+        // duplicate profile/avatar in header. Expiry pill is
+        // information only: no click, no navigation. It
+        // always renders, so the logo/pill cluster width is
+        // stable in both rotations.
+        Box(
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            // Patch 13: pill must actually show. Pre-Patch-11 it
+            // always rendered (formatAccountStatus falls back to
+            // "Active" when the provider sends no exp_date); the
+            // restored version hid it whenever expiryEpochSec was
+            // 0, which is exactly Rizwan's provider state, so the
+            // header right sat empty on device. Always render:
+            // green configured, red at <=7 days / expired status,
+            // neutral only when no account is connected.
+            run {
+                val secondsLeft = account.expiryEpochSec -
+                    System.currentTimeMillis() / 1000L
+                val expiringSoon = account.isConfigured && (
+                    account.status.equals("Expired", ignoreCase = true) ||
+                        (account.expiryEpochSec > 0L &&
+                            secondsLeft <= 7L * 24L * 60L * 60L)
                     )
-                    .border(0.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-                    .tvClickable(shape = CircleShape, focusedScale = 1.08f, onClick = onOpenAccount),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = account.avatarLetter,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White
-                )
+                val pillColor = when {
+                    expiringSoon -> glass.liveRed
+                    account.isConfigured -> glass.statusGreen
+                    else -> glass.textSecondary
+                }
+                val pillFill = when {
+                    expiringSoon -> glass.liveRed.copy(alpha = 0.16f)
+                    account.isConfigured -> glass.statusGreenFill
+                    else -> glass.searchFill
+                }
+                Row(
+                    modifier = Modifier
+                        .testTag("header_expiry_pill")
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(pillFill)
+                        .border(0.5.dp, pillColor, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(pillColor)
+                    )
+                    Text(
+                        text = formatAccountStatus(account),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = glass.textPrimary,
+                        maxLines = 1
+                    )
+                }
             }
         }
+    }
     }
 }
 
@@ -819,123 +871,26 @@ fun formatAccountStatus(account: AccountProfile): String {
 
 
 /**
- * Apple-style hovering selection lens (Liquid Glass tab bar).
+ * Beam Animated Nav (Patch 11, locked spec 2026-12-31).
  *
- * The selected pill is not a flat fill inside the bar: it is a thin
- * glass lens that hovers just above it — barely taller than the bar,
- * mostly transparent with an accent tint and a fine specular rim —
- * and springs between tabs, stretching slightly while it travels.
- * The selected icon/label sit above the lens in accent color, slightly
- * magnified. Keep the fill faint: a milky opaque blob reads as a
- * waterdrop, not glass (device verdict, 2026-12-31).
+ * 8 items: Home, Live TV, Movies, Series, Favs, Settings,
+ * Refresh (action), Profile last. Phone capsule locked
+ * bottom-centre 640x72dp radius 36; TV top-centred, no
+ * animations, instant lens + accent ring + dot.
  *
- * [target] is the selected item's bounds in the parent container's
- * coordinates (items report via onGloballyPositioned/positionInParent).
+ * Geometry is concentric, non-negotiable: uniform 76x60dp lens
+ * radius 30, inset exactly 6dp top/bottom/end on first/last
+ * item, centres 78.86dp apart (44dp from ends). Narrow/cutout
+ * widths scale capsule+lens+centres proportionally; touch
+ * targets stay >= 48dp. Lens springs damping 0.80 stiffness
+ * 280, stretch max 6%, never outward past capsule end.
  */
-@Composable
-internal fun BeamHoverLens(target: IntRect?, modifier: Modifier = Modifier) {
-    val glass = LocalBeamGlass.current
-    val density = LocalDensity.current
-    // Inset the lens inside the item bounds so the icon+label group
-    // sits optically centred in a tight pill, not lost in a wide oval
-    // bubble the full width/height of the touch target. All nav
-    // items share one fixed slot size, so this lens is the identical
-    // pill on every tab — only its X springs.
-    val insetXPx = with(density) { 4.dp.toPx() }
-    // Negative Y inset: lens stands 2dp proud of the item top/bottom.
-    // Capsule item is 50dp (7 pad + 20 icon + 2 gap + 14 label + 7
-    // pad), so lens is 54dp in the 58dp capsule and the 36dp
-    // icon+label group gets 9dp breathing room top and bottom,
-    // pixel-centred. A +4 inset left only 2dp margins and the label
-    // sat on the pill edge (device, 2026-12-31).
-    val insetYPx = with(density) { (-2).dp.toPx() }
-    val position = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    val lensSize = remember { Animatable(Size.Zero, Size.VectorConverter) }
-    var placed by remember { mutableStateOf(false) }
+private data class NavEntry(
+    val label: String,
+    val glyph: BeamNavGlyph,
+    val testTag: String
+)
 
-    LaunchedEffect(target, insetXPx, insetYPx) {
-        val rect = target ?: return@LaunchedEffect
-        val pos = Offset(rect.left + insetXPx, rect.top + insetYPx)
-        val size = Size(
-            (rect.width - insetXPx * 2f).coerceAtLeast(0f),
-            (rect.height - insetYPx * 2f).coerceAtLeast(0f)
-        )
-        if (!placed) {
-            position.snapTo(pos)
-            lensSize.snapTo(size)
-            placed = true
-        } else {
-            val spec = spring<Offset>(dampingRatio = 0.80f, stiffness = 280f)
-            // Snap Y and size, spring X only: tab travel is purely
-            // horizontal; springing Y/size made the lens lag
-            // above/below the icon group and settle off-centre.
-            position.snapTo(Offset(position.value.x, pos.y))
-            lensSize.snapTo(size)
-            position.animateTo(pos, spec)
-        }
-    }
-    if (!placed) return
-
-    val travel = target?.let {
-        kotlin.math.abs(it.left + insetXPx - position.value.x)
-    } ?: 0f
-    val stretch = 1f + (travel / 900f).coerceAtMost(0.06f)
-    val shape = BeamTokens.ShapeCapsule
-    Box(
-        modifier = modifier
-            .offset {
-                IntOffset(
-                    position.value.x.roundToInt(),
-                    position.value.y.roundToInt()
-                )
-            }
-            .size(
-                width = with(density) { lensSize.value.width.toDp() },
-                height = with(density) { lensSize.value.height.toDp() }
-            )
-            .graphicsLayer {
-                // No vertical proud scale: it pushed the lens past the
-                // capsule edges and made the icon group look off-centre.
-                // Only the slight travel stretch remains.
-                scaleY = 1f
-                scaleX = stretch
-            }
-            .shadow(
-                elevation = 8.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.28f),
-                spotColor = Color.Black.copy(alpha = 0.20f)
-            )
-            .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (glass.isDark) 0.10f else 0.38f),
-                        glass.accent.copy(alpha = if (glass.isDark) 0.14f else 0.10f)
-                    )
-                ),
-                shape = shape
-            )
-            .border(
-                width = BeamTokens.Hairline,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.45f),
-                        Color.White.copy(alpha = 0.10f),
-                        glass.rimTint.copy(alpha = 0.32f)
-                    )
-                ),
-                shape = shape
-            )
-    )
-}
-
-/**
- * tvOS Cinema floating capsule navigation bar, locked in place:
- * bottom-centred on touch, top-centred on Android TV. Always
- * visible — no drag, collapse, or idle fade (B-orb removed
- * 2026-12-31). Hover lens springs between tabs above the bar.
- */
 @Composable
 fun BeamCapsuleNavBar(
     selectedTab: BeamTab,
@@ -944,222 +899,482 @@ fun BeamCapsuleNavBar(
     onSelectTab: (BeamTab) -> Unit,
     onRefreshDb: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelMode: NavLabelMode = NavLabelMode.SELECTED_LABEL,
+    isTv: Boolean = false,
+    // Caller caps this so a screen-centred capsule never
+    // overlaps the camera pill (see MainActivity).
+    maxCapsuleWidth: Dp = 640.dp,
+    onOpenProfile: () -> Unit = {}
 ) {
     val glass = LocalBeamGlass.current
-    val shape = BeamTokens.ShapeCapsule
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    // Reduced motion: system animator duration scale 0.
+    val reducedMotion = remember(context) {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+    }
+    val animate = !isTv && !reducedMotion
 
-    val capsuleBrush = Brush.horizontalGradient(
-        colors = listOf(
-            glass.railTop.copy(alpha = 0.88f),
-            glass.railMid.copy(alpha = 0.82f),
-            glass.railBottom.copy(alpha = 0.88f)
+    val entries = remember {
+        listOf(
+            NavEntry("Home", BeamNavGlyph.HOME, "capsule_tab_home"),
+            NavEntry("Live TV", BeamNavGlyph.LIVE_TV, "capsule_tab_live_tv"),
+            NavEntry("Movies", BeamNavGlyph.MOVIES, "capsule_tab_movies"),
+            NavEntry("Series", BeamNavGlyph.SERIES, "capsule_tab_series"),
+            NavEntry("Favs", BeamNavGlyph.FAVS, "capsule_tab_favorites"),
+            NavEntry("Settings", BeamNavGlyph.SETTINGS, "capsule_settings_button"),
+            NavEntry("Refresh", BeamNavGlyph.REFRESH, "capsule_refresh_db_button"),
+            NavEntry("Profile", BeamNavGlyph.PROFILE, "capsule_profile_button")
         )
-    )
-    val rimBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.34f),
-            Color.White.copy(alpha = 0.14f),
-            glass.rimTint.copy(alpha = 0.26f)
-        )
-    )
+    }
+    // Destination index the lens rests on. Refresh (6) is an
+    // action: lens visits for 1s then returns to previous tab.
+    val destinationIndex = if (isSettingsActive) 5 else selectedTab.ordinal
+    var lensIndex by remember { mutableIntStateOf(destinationIndex) }
+    var refreshVisiting by remember { mutableStateOf(false) }
+    var refreshSpinKey by remember { mutableIntStateOf(0) }
+    var settingsSpinKey by remember { mutableIntStateOf(0) }
+    var moviesSplitKey by remember { mutableIntStateOf(0) }
+    var favsPopKey by remember { mutableIntStateOf(0) }
 
-    // Hovering lens: items report their bounds, the lens springs between
-    // the selected ones above the bar (refresh is an action, not a tab,
-    // so the lens passes over it like iOS search).
-    val itemBounds = remember { mutableStateMapOf<Int, IntRect>() }
-    val selectedIndex = if (isSettingsActive) BeamTab.entries.size
-    else selectedTab.ordinal
-
-    BoxWithConstraints(modifier = modifier.testTag("beam_locked_nav")) {
-        // Narrow-width guards: labels drop first, then refresh;
-        // items keep 48dp targets either way.
-        val showLabels = maxWidth >= 480.dp
-        val showRefresh = maxWidth >= 420.dp
-        // Uniform slots: every item — tabs, refresh, settings — gets
-        // the SAME width, so the hover lens is one fixed pill shape
-        // on every tab. Sizing items to their label made the lens
-        // round on Home and a wide ellipse on Favorites/Settings
-        // (device verdict, 2026-12-31). Width scales with the label
-        // font (11sp phone, 18sp TV) and the user's font scale:
-        // 6.18 x font size = 68dp on phone, where the longest label
-        // ("Favorites", ~49dp bold) sits inside the 60dp lens with
-        // ~5dp to spare each side; 111dp on TV, same proportions.
-        // Capped so the capsule always fits the available width.
-        val itemCount = BeamTab.entries.size + 1 + if (showRefresh) 1 else 0
-        val density = LocalDensity.current
-        val desiredItemWidth = if (showLabels) {
-            (MaterialTheme.typography.labelSmall.fontSize.value *
-                6.18f * density.fontScale).dp
-        } else {
-            54.dp
-        }
-        val fitItemWidth = (maxWidth - BeamTokens.Space8 * 2 -
-            BeamTokens.Space4 * (itemCount - 1)) / itemCount
-        val itemWidth = minOf(desiredItemWidth, fitItemWidth)
-            .coerceAtLeast(BeamTokens.MinTouchTarget)
-    Box(
-        modifier = Modifier.shadow(
-            elevation = 16.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.45f),
-            spotColor = Color.Black.copy(alpha = 0.35f)
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(shape)
-                .background(capsuleBrush, shape)
-                .border(BeamTokens.Hairline, rimBrush, shape)
-        )
-        // Padding on this wrapper, not the Row: lens is a sibling of
-        // the Row while items report bounds in Row coordinates, so
-        // Row padding offset the lens by (8, 4)dp from the icon group.
-        Box(
-            modifier = Modifier.padding(
-                horizontal = BeamTokens.Space8,
-                vertical = BeamTokens.Space4
-            )
-        ) {
-        BeamHoverLens(target = itemBounds[selectedIndex])
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(BeamTokens.Space4),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-        BeamTab.entries.forEach { tab ->
-            val selected = !isSettingsActive && selectedTab == tab
-            CapsuleNavItem(
-                label = tab.label,
-                icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                selected = selected,
-                showLabel = showLabels,
-                itemWidth = itemWidth,
-                onClick = { onSelectTab(tab) },
-                testTag = "capsule_tab_${tab.name.lowercase()}",
-                modifier = Modifier.onGloballyPositioned { coords ->
-                    val pos = coords.positionInParent()
-                    itemBounds[tab.ordinal] = IntRect(
-                        pos.x.roundToInt(), pos.y.roundToInt(),
-                        pos.x.roundToInt() + coords.size.width,
-                        pos.y.roundToInt() + coords.size.height
-                    )
-                }
-            )
-        }
-
-        // Refresh action (drops out on narrow widths)
-        if (showRefresh) Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                // Same slot as every tab: uniform rhythm, and the
-                // lens passing over refresh keeps its one shape.
-                .width(itemWidth)
-                .height(50.dp)
-                .clip(BeamTokens.ShapeCapsule)
-                .clickable(onClick = onRefreshDb)
-                .testTag("capsule_refresh_db_button")
-        ) {
-            Icon(
-                imageVector = BeamNavIcons.Refresh,
-                contentDescription = "Refresh",
-                tint = if (isSyncing) glass.accent
-                else if (glass.isDark) Color.White.copy(alpha = 0.80f)
-                else Color(0xFF1A2233).copy(alpha = 0.80f),
-                modifier = Modifier.size(BeamTokens.IconMedium)
-            )
-        }
-
-        // Settings action
-        CapsuleNavItem(
-            label = "Settings",
-            icon = if (isSettingsActive) BeamNavIcons.SettingsFilled else BeamNavIcons.SettingsOutline,
-            selected = isSettingsActive,
-            showLabel = showLabels,
-            itemWidth = itemWidth,
-            onClick = onOpenSettings,
-            testTag = "capsule_settings_button",
-            modifier = Modifier.onGloballyPositioned { coords ->
-                val pos = coords.positionInParent()
-                itemBounds[BeamTab.entries.size] = IntRect(
-                    pos.x.roundToInt(), pos.y.roundToInt(),
-                    pos.x.roundToInt() + coords.size.width,
-                    pos.y.roundToInt() + coords.size.height
-                )
-            }
-        )
-        }
+    LaunchedEffect(destinationIndex) {
+        if (!refreshVisiting) lensIndex = destinationIndex
+    }
+    // Refresh lens return after 1s, normal and force alike; the
+    // icon keeps rotating in its slot while sync runs.
+    LaunchedEffect(refreshVisiting) {
+        if (refreshVisiting) {
+            delay(1000)
+            refreshVisiting = false
+            lensIndex = destinationIndex
         }
     }
+
+    BoxWithConstraints(modifier = modifier.testTag("beam_locked_nav")) {
+        // Scale proportionally to the caller-capped width
+        // (symmetric shrink on narrow/cutout screens, capsule
+        // stays screen-centred); never squeeze labels.
+        val capsuleWidth = minOf(640.dp, maxCapsuleWidth, maxWidth)
+        val scale = (capsuleWidth / 640.dp).coerceIn(0.55f, 1f)
+        val capsuleHeight = 72.dp * scale
+        val lensWidth = 76.dp * scale
+        val lensHeight = 60.dp * scale
+        val inset = 6.dp * scale
+        val centreSpacing = (capsuleWidth - 88.dp * scale) / 7f
+        val firstCentre = 44.dp * scale
+        val iconSize = 30.dp * scale
+        val density = LocalDensity.current
+        // Cap nav label font scale at 1.15x.
+        val labelFontSize = (11f * minOf(density.fontScale, 1.15f) / density.fontScale * scale).sp
+
+        // Lens X springs between centres; TV/reduced = instant.
+        val targetLensX = firstCentre + centreSpacing * lensIndex.toFloat() - lensWidth / 2
+        val lensX = remember { Animatable(targetLensX.value) }
+        var lensPlaced by remember { mutableStateOf(false) }
+        LaunchedEffect(targetLensX, animate) {
+            if (!lensPlaced || !animate) {
+                lensX.snapTo(targetLensX.value)
+                lensPlaced = true
+            } else {
+                // Patch 14/17: critically damped - no overshoot,
+                // and stiffer (380) so far-tab travel settles
+                // fast instead of trailing a ghost second lens
+                // across the capsule (Rizwan video).
+                lensX.animateTo(
+                    targetLensX.value,
+                    spring(dampingRatio = 1f, stiffness = 380f)
+                )
+            }
+        }
+        // Patch 14: no travel stretch. Stretching the lens while
+        // it springs drew a second inner edge (double bubble);
+        // one clean lens, fixed 76x60, slides only.
+
+        val capsuleShape = RoundedCornerShape(36.dp * scale)
+        val lensShape = RoundedCornerShape(30.dp * scale)
+        Box(
+            modifier = Modifier
+                .width(capsuleWidth)
+                .height(capsuleHeight)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = capsuleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.45f),
+                    spotColor = Color.Black.copy(alpha = 0.35f)
+                )
+                .clip(capsuleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            glass.railTop.copy(alpha = 0.88f),
+                            glass.railMid.copy(alpha = 0.82f),
+                            glass.railBottom.copy(alpha = 0.88f)
+                        )
+                    ),
+                    capsuleShape
+                )
+                .beamGlassSheen()
+                .border(
+                    BeamTokens.Hairline,
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.34f),
+                            Color.White.copy(alpha = 0.14f),
+                            glass.rimTint.copy(alpha = 0.26f)
+                        )
+                    ),
+                    capsuleShape
+                )
+        ) {
+            // Hovering lens with the dot INSIDE it (Patch 14):
+            // dot is locked to the lens centre, same offset, no
+            // separate spring/position maths, so it can never
+            // trail as a small bubble inside the big one.
+            Box(
+                modifier = Modifier
+                    .offset(x = lensX.value.dp, y = inset)
+                    .width(lensWidth)
+                    .height(lensHeight)
+                    // Patch 17: NO lens shadow. The offset shadow
+                    // read as a second trailing circle behind the
+                    // lens in motion (Rizwan video); the capsule
+                    // shadow already grounds the bar. One lens.
+                    .clip(lensShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (glass.isDark) 0.10f else 0.38f),
+                                glass.accent.copy(alpha = if (glass.isDark) 0.14f else 0.10f)
+                            )
+                        ),
+                        lensShape
+                    )
+                    .border(
+                        width = if (isTv) 2.dp else BeamTokens.Hairline,
+                        brush = Brush.verticalGradient(
+                            colors = if (isTv) {
+                                listOf(glass.accent, glass.accent)
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.45f),
+                                    Color.White.copy(alpha = 0.10f),
+                                    glass.rimTint.copy(alpha = 0.32f)
+                                )
+                            }
+                        ),
+                        shape = lensShape
+                    )
+            ) {
+                // Dot 5dp, soft neutral shadow, centred in lens,
+                // tight under the label/icon group.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            bottom = if (labelMode == NavLabelMode.ICONS_ONLY) {
+                                4.dp * scale
+                            } else {
+                                1.dp * scale
+                            }
+                        )
+                        .size(5.dp * scale)
+                        // Patch 17: no dot shadow - its offset
+                        // shadow read as a duplicated dot during
+                        // settle (Home, Rizwan video). One dot.
+                        .clip(CircleShape)
+                        .background(
+                            // Live TV selected is always LIVE red,
+                            // every theme; other tabs accent dot.
+                            if (entries[lensIndex].glyph == BeamNavGlyph.LIVE_TV) {
+                                glass.liveRed
+                            } else {
+                                Color(0xFF0A84FF)
+                            }
+                        )
+                )
+            }
+
+            entries.forEachIndexed { index, entry ->
+                val centreX = firstCentre + centreSpacing * index.toFloat()
+                val selected = index == lensIndex
+                val isDestination = index == destinationIndex
+                AnimatedNavItem(
+                    entry = entry,
+                    selected = selected,
+                    isDestination = isDestination,
+                    labelMode = labelMode,
+                    animate = animate,
+                    iconSize = iconSize,
+                    labelFontSize = labelFontSize,
+                    scale = scale,
+                    isSyncing = isSyncing,
+                    refreshSpinKey = refreshSpinKey,
+                    settingsSpinKey = settingsSpinKey,
+                    moviesSplitKey = moviesSplitKey,
+                    favsPopKey = favsPopKey,
+                    modifier = Modifier
+                        .offset(x = centreX - centreSpacing / 2, y = 0.dp)
+                        .width(centreSpacing)
+                        .height(capsuleHeight),
+                    onClick = {
+                        if (animate) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        when (index) {
+                            in 0..4 -> {
+                                lensIndex = index
+                                if (index == 2) moviesSplitKey++
+                                if (index == 4) favsPopKey++
+                                onSelectTab(BeamTab.entries[index])
+                            }
+                            5 -> {
+                                lensIndex = index
+                                settingsSpinKey++
+                                onOpenSettings()
+                            }
+                            6 -> {
+                                // Normal tap refresh.
+                                refreshVisiting = true
+                                lensIndex = 6
+                                refreshSpinKey++
+                                onRefreshDb()
+                            }
+                            else -> {
+                                lensIndex = index
+                                onOpenProfile()
+                            }
+                        }
+                    },
+                    onLongClick = if (index == 6) {
+                        {
+                            // Force refresh: lens returns after 1s
+                            // immediately, icon keeps rotating
+                            // while sync runs.
+                            if (animate) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            refreshVisiting = true
+                            lensIndex = 6
+                            refreshSpinKey++
+                            onRefreshDb()
+                        }
+                    } else null
+                )
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CapsuleNavItem(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun AnimatedNavItem(
+    entry: NavEntry,
     selected: Boolean,
-    showLabel: Boolean = true,
-    itemWidth: Dp,
+    isDestination: Boolean,
+    labelMode: NavLabelMode,
+    animate: Boolean,
+    iconSize: Dp,
+    labelFontSize: androidx.compose.ui.unit.TextUnit,
+    scale: Float,
+    isSyncing: Boolean,
+    refreshSpinKey: Int,
+    settingsSpinKey: Int,
+    moviesSplitKey: Int,
+    favsPopKey: Int,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
+    onLongClick: (() -> Unit)? = null
 ) {
     val glass = LocalBeamGlass.current
-    val magnify by animateFloatAsState(
-        targetValue = if (selected) 1.15f else 1f,
-        animationSpec = spring(
-            dampingRatio = BeamTokens.NavSpringDamping,
-            stiffness = BeamTokens.NavSpringStiffness
-        ),
-        label = "capsuleItemMagnify"
-    )
-    val contentColor = if (selected) glass.accent
+    // Live TV selected icon+label always LIVE red, every glass
+    // theme, dark/light. Other tabs keep theme accent; inactive
+    // stays monochrome.
+    val contentColor = if (selected && entry.glyph == BeamNavGlyph.LIVE_TV) {
+        glass.liveRed
+    } else if (selected) glass.accent
     else if (glass.isDark) Color.White.copy(alpha = 0.85f)
     else Color(0xFF1A2233).copy(alpha = 0.85f)
 
-    Column(
+    val showLabel = labelMode == NavLabelMode.SELECTED_LABEL && selected
+    val magnifyTarget = when {
+        !selected -> 1f
+        labelMode == NavLabelMode.SELECTED_LABEL -> 1.06f
+        else -> 1.18f
+    }
+    val magnify by animateFloatAsState(
+        targetValue = magnifyTarget,
+        animationSpec = if (animate) {
+            spring(dampingRatio = 1f, stiffness = 280f)
+        } else {
+            tween(0)
+        },
+        label = "navMagnify"
+    )
+    val fillAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        // Patch 17: deselect snaps off instantly - the old
+        // icon fill fading out beside the new one was half
+        // the ghost. Select still fades in softly.
+        animationSpec = tween(if (animate && selected) 180 else 0),
+        label = "navFill"
+    )
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (showLabel) 1f else 0f,
+        // Patch 17: label waits ~140ms for the lens to arrive
+        // instead of appearing at the empty destination while
+        // the lens is still travelling (ghost label).
+        animationSpec = if (animate && showLabel) {
+            tween(200, delayMillis = 140)
+        } else {
+            tween(0)
+        },
+        label = "navLabel"
+    )
+    // Icons rest dead-centre in the capsule (icons-only geometry,
+    // device-perfect). Only an item showing a label lifts, by half
+    // the label slot, so icon + 2dp gap + label group stays
+    // optically centred in the lens instead of pushed to the top.
+    // Selected-label: inactive icons never move; only the
+    // highlighted icon lifts for its label.
+    val lift by animateFloatAsState(
+        targetValue = if (showLabel) -7.5f else 0f,
+        animationSpec = if (animate) {
+            spring(dampingRatio = 1f, stiffness = 280f)
+        } else {
+            tween(0)
+        },
+        label = "navLift"
+    )
+
+    // Per-icon animations.
+    val rotationAnim = remember { Animatable(0f) }
+    val spinKey = if (entry.glyph == BeamNavGlyph.REFRESH) refreshSpinKey else settingsSpinKey
+    LaunchedEffect(spinKey) {
+        val key = spinKey
+        if (key == 0 || !animate) return@LaunchedEffect
+        val duration = if (entry.glyph == BeamNavGlyph.REFRESH) 2000 else 2400
+        val start = rotationAnim.value
+        rotationAnim.animateTo(
+            start + 360f,
+            tween(duration, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
+        )
+    }
+    // Force refresh: keep rotating clockwise until sync finishes.
+    LaunchedEffect(isSyncing, entry.glyph) {
+        if (entry.glyph != BeamNavGlyph.REFRESH || !animate) return@LaunchedEffect
+        while (isSyncing) {
+            val start = rotationAnim.value
+            rotationAnim.animateTo(
+                start + 360f,
+                tween(2000, easing = LinearEasing)
+            )
+        }
+    }
+    val rotation = rotationAnim.value
+
+    var moviesSplit by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(moviesSplitKey) {
+        if (entry.glyph != BeamNavGlyph.MOVIES || moviesSplitKey == 0) {
+            return@LaunchedEffect
+        }
+        if (!animate) return@LaunchedEffect
+        // Split -> join -> normal, 1100ms total, ends complete.
+        val anim = Animatable(0f)
+        launch {
+            anim.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) {
+                moviesSplit = value
+            }
+            delay(180)
+            anim.animateTo(0f, tween(540, easing = FastOutSlowInEasing)) {
+                moviesSplit = value
+            }
+            moviesSplit = 0f
+        }
+    }
+
+    var favsPop by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(favsPopKey) {
+        if (entry.glyph != BeamNavGlyph.FAVS || favsPopKey == 0 || !animate) {
+            return@LaunchedEffect
+        }
+        val anim = Animatable(1f)
+        anim.animateTo(1.18f, tween(140, easing = FastOutSlowInEasing)) {
+            favsPop = value
+        }
+        anim.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 320f)) {
+            favsPop = value
+        }
+    }
+
+    Box(
         modifier = modifier
-            .clip(BeamTokens.ShapeCapsule)
-            .clickable(onClick = onClick)
-            // Fixed uniform slot (see BeamCapsuleNavBar): same width
-            // and height for every item, so the lens never changes
-            // shape between tabs. 50dp = 7 pad + 20 icon + 2 gap +
-            // 14 label + 7 pad; icon-only mode centres in the same
-            // 50dp so the capsule height never jumps.
-            .width(itemWidth)
-            .height(50.dp)
-            .padding(horizontal = 4.dp, vertical = 7.dp)
-            .testTag(testTag),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(
-            2.dp,
-            Alignment.CenterVertically
-        )
+            .clip(RoundedCornerShape(36.dp * scale))
+            .combinedClickable(
+                // Patch 17: no tap ripple. The default ripple
+                // circle at the tap point was the ghost second
+                // lens trailing every nav transition.
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .semantics {
+                contentDescription = entry.label
+                this.selected = isDestination
+                role = Role.Tab
+            }
+            .testTag(entry.testTag)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = contentColor,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(BeamTokens.IconMedium)
+                .align(Alignment.Center)
+                .offset(y = (lift * scale).dp)
                 .graphicsLayer {
-                    scaleX = magnify
-                    scaleY = magnify
+                    scaleX = magnify * favsPop
+                    scaleY = magnify * favsPop
+                    rotationZ = if (
+                        entry.glyph == BeamNavGlyph.REFRESH ||
+                        entry.glyph == BeamNavGlyph.SETTINGS
+                    ) rotation else 0f
                 }
-        )
+        ) {
+            BeamNavIcon(
+                glyph = entry.glyph,
+                selected = selected,
+                tint = contentColor,
+                fillAlpha = fillAlpha,
+                moviesSplit = moviesSplit,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+        // Patch 14: only the selected label is composed. The
+        // deselected label used to fade/slide out beside the new
+        // one - the ghost half of the double bubble.
         if (showLabel) {
             Text(
-                text = label,
+                text = entry.label,
                 color = contentColor,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                ),
+                fontSize = labelFontSize,
+                lineHeight = labelFontSize * 1.15f,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    // Label centre 23.5dp below icon centre:
+                    // 15 (half icon) + 2 gap + 6.5 (half label).
+                    // Slides up in as lens arrives, down out on
+                    // deselect; resting baseline never jumps.
+                    .offset(y = ((lift + 23.5f) * scale).dp)
+                    .alpha(labelAlpha)
+                    .clearAndSetSemantics {}
             )
         }
     }
 }
-
-

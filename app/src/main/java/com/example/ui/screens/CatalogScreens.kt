@@ -1,26 +1,31 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,6 +35,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -41,6 +48,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
@@ -49,6 +58,9 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,10 +73,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -74,8 +88,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.Coil
+import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.local.CategoryEntity
 import com.example.data.local.EpisodeEntity
@@ -87,8 +106,7 @@ import com.example.data.network.XtreamApi
 import com.example.ui.CATALOG_PAGE_SIZE
 import com.example.ui.CATEGORY_ALL
 import com.example.ui.CATEGORY_FAVORITES
-import com.example.ui.CatalogSortMode
-import com.example.ui.UploadDateFilter
+import com.example.ui.theme.BeamTokens
 import com.example.ui.components.glassPanel
 import com.example.ui.components.tvClickable
 import com.example.ui.theme.LocalBeamGlass
@@ -100,14 +118,10 @@ import java.util.Locale
 fun MoviesScreen(
     categories: List<CategoryEntity>,
     selectedCategoryId: String,
-    sortMode: CatalogSortMode,
-    dateFilter: UploadDateFilter,
     items: List<VodEntity>,
     favoriteIds: Set<String>,
     activeDetail: VodEntity?,
     onSelectCategory: (String) -> Unit,
-    onSelectSortMode: (CatalogSortMode) -> Unit,
-    onSelectDateFilter: (UploadDateFilter) -> Unit,
     onOpenDetail: (VodEntity) -> Unit,
     onCloseDetail: () -> Unit,
     onPlayVod: (VodEntity) -> Unit,
@@ -116,17 +130,30 @@ fun MoviesScreen(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalBeamGlass.current
+    // Patch 23: transition keyed on detail-vs-grid ONLY.
+    // Keying AnimatedContent on the entity re-ran the whole
+    // scale/fade when metadata enrichment replaced the
+    // entity (backdrop poster swapped mid-animation = the
+    // expanding circular-mask glitch), and the grid fading
+    // out under the detail was the double ghost. Now: grid
+    // leaves instantly, detail fades/slides in once, and
+    // enrichment updates in place with no re-transition.
+    var lastDetail by remember { mutableStateOf<VodEntity?>(null) }
+    LaunchedEffect(activeDetail) {
+        if (activeDetail != null) lastDetail = activeDetail
+    }
     AnimatedContent(
-        targetState = activeDetail,
+        targetState = activeDetail != null,
         transitionSpec = {
-            (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
-                scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = 0.97f)) togetherWith
-                fadeOut(tween(180, easing = FastOutSlowInEasing))
+            (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 24 }) togetherWith
+                ExitTransition.None
         },
         modifier = modifier,
         label = "vodDetailTransition"
-    ) { detail ->
-        if (detail != null) {
+    ) { showDetail ->
+        val detail = activeDetail ?: lastDetail
+        if (showDetail && detail != null) {
             BackHandler(onBack = onCloseDetail)
             VodDetailView(
                 vod = detail,
@@ -137,43 +164,28 @@ fun MoviesScreen(
             )
         } else {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CategoryChipStrip(
-                    categories = categories,
-                    selectedCategoryId = selectedCategoryId,
-                    onSelectCategory = onSelectCategory
-                )
-                SortAndDateFilterBar(
-                    sortMode = sortMode,
-                    dateFilter = dateFilter,
-                    resultCount = items.size,
-                    onSelectSortMode = onSelectSortMode,
-                    onSelectDateFilter = onSelectDateFilter
-                )
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().glassPanel().padding(8.dp)) {
+                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth().glassPanel().padding(8.dp)) {
                     if (items.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Rounded.Movie, null, tint = glass.linkCyan, modifier = Modifier.size(36.dp))
                                 Text(
-                                    text = if (dateFilter != UploadDateFilter.ALL_DATES) {
-                                        "No movies uploaded in the last ${dateFilter.label.lowercase(Locale.US)}"
-                                    } else {
-                                        "No movies cached yet"
-                                    },
+                                    text = "No movies cached yet",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = glass.textSecondary
                                 )
-                                if (dateFilter != UploadDateFilter.ALL_DATES) {
-                                    PillChip(
-                                        label = "Show All Dates",
-                                        selected = true,
-                                        onClick = { onSelectDateFilter(UploadDateFilter.ALL_DATES) }
-                                    )
-                                }
                             }
                         }
                     } else {
                         val gridState = rememberLazyGridState()
+                        // Patch 24: prefetch visible + next rows
+                        // (Series covers are full-size provider
+                        // images; without this they only start
+                        // loading when scrolled into view).
+                        PrefetchPosters(
+                            urls = remember(items) { items.map { it.streamIcon } },
+                            gridState = gridState
+                        )
                         // Batch 3 (#9): ask for the next page before the user
                         // reaches the end of the currently loaded items.
                         LaunchedEffect(gridState, items.size) {
@@ -186,9 +198,23 @@ fun MoviesScreen(
                                     }
                                 }
                         }
+                        // Patch 21: exactly two full rows of 5
+                        // visible in phone landscape (10 cards),
+                        // name at the bottom, no peek/cut row.
+                        // Card height is derived from the grid
+                        // height; the poster fills the remaining
+                        // height with Crop (never distorted).
+                        // Wider tablets scale to 6-8 columns;
+                        // TV keeps 5 and also shows two rows.
+                        // Scroll + growing limit + D-pad
+                        // unchanged.
+                        val gridColumns = catalogGridColumns(maxWidth)
+                        val cardHeight = (maxHeight - 10.dp) / 2
+                        val titleHeight =
+                            if (maxHeight < 340.dp) 36.dp else 44.dp
                         LazyVerticalGrid(
                             state = gridState,
-                            columns = GridCells.Adaptive(minSize = 122.dp),
+                            columns = GridCells.Fixed(gridColumns),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(bottom = 8.dp),
@@ -200,6 +226,9 @@ fun MoviesScreen(
                                     posterUrl = vod.streamIcon,
                                     rating = vod.rating,
                                     uploadedLabel = formatUploadBadge(vod.added),
+                                    largeCatalog = true,
+                                    cardHeight = cardHeight,
+                                    titleHeight = titleHeight,
                                     isFavorite = favoriteIds.contains(vod.streamId.toString()),
                                     testTag = "movie_card_${vod.streamId}",
                                     onClick = { onOpenDetail(vod) },
@@ -218,15 +247,11 @@ fun MoviesScreen(
 fun SeriesScreen(
     categories: List<CategoryEntity>,
     selectedCategoryId: String,
-    sortMode: CatalogSortMode,
-    dateFilter: UploadDateFilter,
     items: List<SeriesEntity>,
     favoriteIds: Set<String>,
     activeDetail: SeriesEntity?,
     episodes: List<EpisodeEntity>,
     onSelectCategory: (String) -> Unit,
-    onSelectSortMode: (CatalogSortMode) -> Unit,
-    onSelectDateFilter: (UploadDateFilter) -> Unit,
     onOpenDetail: (SeriesEntity) -> Unit,
     onCloseDetail: () -> Unit,
     onPlayEpisode: (SeriesEntity, EpisodeEntity) -> Unit,
@@ -235,17 +260,30 @@ fun SeriesScreen(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalBeamGlass.current
+    // Patch 23: transition keyed on detail-vs-grid ONLY.
+    // Keying AnimatedContent on the entity re-ran the whole
+    // scale/fade when metadata enrichment replaced the
+    // entity (backdrop poster swapped mid-animation = the
+    // expanding circular-mask glitch), and the grid fading
+    // out under the detail was the double ghost. Now: grid
+    // leaves instantly, detail fades/slides in once, and
+    // enrichment updates in place with no re-transition.
+    var lastDetail by remember { mutableStateOf<SeriesEntity?>(null) }
+    LaunchedEffect(activeDetail) {
+        if (activeDetail != null) lastDetail = activeDetail
+    }
     AnimatedContent(
-        targetState = activeDetail,
+        targetState = activeDetail != null,
         transitionSpec = {
-            (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
-                scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = 0.97f)) togetherWith
-                fadeOut(tween(180, easing = FastOutSlowInEasing))
+            (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 24 }) togetherWith
+                ExitTransition.None
         },
         modifier = modifier,
         label = "seriesDetailTransition"
-    ) { detail ->
-        if (detail != null) {
+    ) { showDetail ->
+        val detail = activeDetail ?: lastDetail
+        if (showDetail && detail != null) {
             BackHandler(onBack = onCloseDetail)
             SeriesDetailView(
                 series = detail,
@@ -257,43 +295,28 @@ fun SeriesScreen(
             )
         } else {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CategoryChipStrip(
-                    categories = categories,
-                    selectedCategoryId = selectedCategoryId,
-                    onSelectCategory = onSelectCategory
-                )
-                SortAndDateFilterBar(
-                    sortMode = sortMode,
-                    dateFilter = dateFilter,
-                    resultCount = items.size,
-                    onSelectSortMode = onSelectSortMode,
-                    onSelectDateFilter = onSelectDateFilter
-                )
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().glassPanel().padding(8.dp)) {
+                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth().glassPanel().padding(8.dp)) {
                     if (items.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Rounded.VideoLibrary, null, tint = glass.linkCyan, modifier = Modifier.size(36.dp))
                                 Text(
-                                    text = if (dateFilter != UploadDateFilter.ALL_DATES) {
-                                        "No series updated in the last ${dateFilter.label.lowercase(Locale.US)}"
-                                    } else {
-                                        "No series cached yet"
-                                    },
+                                    text = "No series cached yet",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = glass.textSecondary
                                 )
-                                if (dateFilter != UploadDateFilter.ALL_DATES) {
-                                    PillChip(
-                                        label = "Show All Dates",
-                                        selected = true,
-                                        onClick = { onSelectDateFilter(UploadDateFilter.ALL_DATES) }
-                                    )
-                                }
                             }
                         }
                     } else {
                         val gridState = rememberLazyGridState()
+                        // Patch 24: prefetch visible + next rows
+                        // (Series covers are full-size provider
+                        // images; without this they only start
+                        // loading when scrolled into view).
+                        PrefetchPosters(
+                            urls = remember(items) { items.map { it.cover } },
+                            gridState = gridState
+                        )
                         // Batch 3 (#9): ask for the next page before the user
                         // reaches the end of the currently loaded items.
                         LaunchedEffect(gridState, items.size) {
@@ -306,9 +329,23 @@ fun SeriesScreen(
                                     }
                                 }
                         }
+                        // Patch 21: exactly two full rows of 5
+                        // visible in phone landscape (10 cards),
+                        // name at the bottom, no peek/cut row.
+                        // Card height is derived from the grid
+                        // height; the poster fills the remaining
+                        // height with Crop (never distorted).
+                        // Wider tablets scale to 6-8 columns;
+                        // TV keeps 5 and also shows two rows.
+                        // Scroll + growing limit + D-pad
+                        // unchanged.
+                        val gridColumns = catalogGridColumns(maxWidth)
+                        val cardHeight = (maxHeight - 10.dp) / 2
+                        val titleHeight =
+                            if (maxHeight < 340.dp) 36.dp else 44.dp
                         LazyVerticalGrid(
                             state = gridState,
-                            columns = GridCells.Adaptive(minSize = 122.dp),
+                            columns = GridCells.Fixed(gridColumns),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(bottom = 8.dp),
@@ -320,6 +357,9 @@ fun SeriesScreen(
                                     posterUrl = series.cover,
                                     rating = series.rating,
                                     uploadedLabel = formatUploadBadge(series.lastModified),
+                                    largeCatalog = true,
+                                    cardHeight = cardHeight,
+                                    titleHeight = titleHeight,
                                     isFavorite = favoriteIds.contains(series.seriesId.toString()),
                                     testTag = "series_card_${series.seriesId}",
                                     onClick = { onOpenDetail(series) },
@@ -446,141 +486,143 @@ fun FavoritesScreen(
     }
 }
 
+/**
+ * Patch 20 (Rizwan, approved preview): Movies/Series header
+ * carries ONLY the Category pill here; BeamTopHeaderBar adds
+ * Search + Cine logo + green expiry pill after it, one line.
+ * Sort/Uploaded UI removed - catalog always uses Default
+ * provider order internally (BeamViewModel). Rendered into
+ * BeamTopHeaderBar's catalogControls slot on Movies/Series.
+ */
 @Composable
-private fun SortAndDateFilterBar(
-    sortMode: CatalogSortMode,
-    dateFilter: UploadDateFilter,
-    resultCount: Int,
-    onSelectSortMode: (CatalogSortMode) -> Unit,
-    onSelectDateFilter: (UploadDateFilter) -> Unit
-) {
-    val glass = LocalBeamGlass.current
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        item {
-            Text(
-                text = "Sort:",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = glass.textSecondary,
-                modifier = Modifier.padding(end = 2.dp)
-            )
-        }
-        items(CatalogSortMode.entries) { mode ->
-            FilterPill(
-                label = mode.label,
-                selected = mode == sortMode,
-                accentColor = glass.accentFill,
-                onClick = { onSelectSortMode(mode) }
-            )
-        }
-        item {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .width(1.dp)
-                    .height(18.dp)
-                    .background(Color.White.copy(alpha = 0.22f))
-            )
-        }
-        item {
-            Text(
-                text = "Uploaded:",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = glass.textSecondary,
-                modifier = Modifier.padding(end = 2.dp)
-            )
-        }
-        items(UploadDateFilter.entries) { filter ->
-            FilterPill(
-                label = filter.label,
-                selected = filter == dateFilter,
-                accentColor = glass.linkCyan.copy(alpha = 0.85f),
-                selectedTextColor = Color(0xFF061326),
-                onClick = { onSelectDateFilter(filter) }
-            )
-        }
-        item {
-            Text(
-                text = "($resultCount)",
-                style = MaterialTheme.typography.labelSmall,
-                color = glass.textSecondary,
-                modifier = Modifier.padding(start = 4.dp, end = 6.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun FilterPill(
-    label: String,
-    selected: Boolean,
-    accentColor: Color,
-    selectedTextColor: Color = Color.White,
-    onClick: () -> Unit
-) {
-    val glass = LocalBeamGlass.current
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .height(28.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) accentColor else glass.searchFill)
-            .border(
-                1.dp,
-                if (selected) accentColor else glass.borderSubtle,
-                RoundedCornerShape(16.dp)
-            )
-            .tvClickable(shape = RoundedCornerShape(16.dp), focusedScale = 1.05f, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-            ),
-            color = if (selected) selectedTextColor else glass.textSecondary,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun CategoryChipStrip(
+fun RowScope.CineCatalogControls(
     categories: List<CategoryEntity>,
     selectedCategoryId: String,
     onSelectCategory: (String) -> Unit
 ) {
+    val totalCount = categories.sumOf { it.itemCount }
+    val selectedCategoryLabel = when (selectedCategoryId) {
+        CATEGORY_ALL -> "ALL ($totalCount)"
+        CATEGORY_FAVORITES -> "FAVOURITES"
+        else -> categories.firstOrNull { it.categoryId == selectedCategoryId }
+            ?.let { "${it.categoryName} (${it.itemCount})" } ?: "ALL"
+    }
+    // Category wraps its label (capped, ellipsises on
+    // narrow/TV widths) instead of flex-stretching, so the
+    // Search pill sits right beside it; Search flexes,
+    // logo + green pill intrinsic right, no overlap.
+    CatalogDropdownPill(
+            label = selectedCategoryLabel,
+            modifier = Modifier.widthIn(max = 240.dp),
+            testTag = "catalog_category_dropdown"
+        ) { close ->
+            CatalogMenuItem("ALL", totalCount, selectedCategoryId == CATEGORY_ALL) {
+                close(); onSelectCategory(CATEGORY_ALL)
+            }
+            CatalogMenuItem("FAVOURITES", null, selectedCategoryId == CATEGORY_FAVORITES) {
+                close(); onSelectCategory(CATEGORY_FAVORITES)
+            }
+            categories.forEach { cat ->
+                CatalogMenuItem(
+                    cat.categoryName, cat.itemCount,
+                    selectedCategoryId == cat.categoryId
+                ) {
+                    close(); onSelectCategory(cat.categoryId)
+                }
+            }
+        }
+}
+
+@Composable
+private fun CatalogDropdownPill(
+    label: String,
+    modifier: Modifier = Modifier,
+    testTag: String,
+    menuContent: @Composable (() -> Unit) -> Unit
+) {
     val glass = LocalBeamGlass.current
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        item {
-            PillChip(
-                label = "ALL",
-                selected = selectedCategoryId == CATEGORY_ALL,
-                onClick = { onSelectCategory(CATEGORY_ALL) }
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .testTag(testTag)
+                .height(36.dp)
+                .clip(RoundedCornerShape(50))
+                .background(glass.panelSurface)
+                .border(0.5.dp, glass.borderSubtle, RoundedCornerShape(50))
+                .tvClickable(shape = RoundedCornerShape(50), focusedScale = 1.04f) {
+                    expanded = true
+                }
+                .padding(start = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold
+                ),
+                color = glass.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(
+                imageVector = Icons.Rounded.ArrowDropDown,
+                contentDescription = null,
+                tint = glass.linkCyan,
+                modifier = Modifier.size(20.dp)
             )
         }
-        item {
-            PillChip(
-                label = "FAVOURITES",
-                selected = selectedCategoryId == CATEGORY_FAVORITES,
-                onClick = { onSelectCategory(CATEGORY_FAVORITES) }
-            )
-        }
-        items(categories, key = { it.categoryId }) { cat ->
-            PillChip(
-                label = "${cat.categoryName} (${cat.itemCount})",
-                selected = selectedCategoryId == cat.categoryId,
-                onClick = { onSelectCategory(cat.categoryId) }
-            )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .widthIn(min = 220.dp, max = 320.dp)
+                .heightIn(max = 380.dp),
+            shape = BeamTokens.ShapeMd,
+            containerColor = glass.menuSurface,
+            tonalElevation = 0.dp,
+            shadowElevation = 16.dp,
+            border = BorderStroke(BeamTokens.Hairline, glass.borderStrong)
+        ) {
+            menuContent { expanded = false }
         }
     }
+}
+
+@Composable
+private fun CatalogMenuItem(
+    name: String,
+    count: Int?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val glass = LocalBeamGlass.current
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = if (count != null) "$name ($count)" else name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = if (selected) glass.accent else glass.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else null,
+        onClick = onClick,
+        colors = MenuDefaults.itemColors(textColor = glass.textPrimary)
+    )
 }
 
 @Composable
@@ -608,6 +650,31 @@ private fun PillChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Patch 16: phone landscape (and TV, ~960dp wide) get
+ * exactly 5 catalog cards per row. Only genuinely wider
+ * tablet grids add columns, holding card width near the
+ * phone size instead of shrinking names again.
+ */
+private fun catalogGridColumns(maxWidth: Dp): Int =
+    if (maxWidth <= 1120.dp) {
+        5
+    } else {
+        kotlin.math.floor((maxWidth.value + 10f) / 200f)
+            .toInt().coerceIn(6, 8)
+    }
+
+/**
+ * Patch 21 geometry: the caller sizes each catalog card to
+ * (gridHeight - 10dp row gap) / 2, so exactly two full rows
+ * fill the grid height with no peek of a third row. The
+ * poster fills cardHeight - titleHeight via ContentScale.Crop
+ * (centre-cropped, never stretched) and the title sits in a
+ * compact bottom block (36dp phone landscape, 44dp taller
+ * TV/tablet grids). Edge 50 landscape: grid ~969x289dp ->
+ * card ~186x140dp, poster ~186x104dp, title 36dp,
+ * 2 rows + 10dp gap = 289dp exactly.
+ */
 @Composable
 private fun PosterCard(
     title: String,
@@ -617,9 +684,128 @@ private fun PosterCard(
     isFavorite: Boolean,
     testTag: String,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    largeCatalog: Boolean = false,
+    cardHeight: Dp = 140.dp,
+    titleHeight: Dp = 36.dp
 ) {
     val glass = LocalBeamGlass.current
+    if (largeCatalog) {
+        // Patch 21 (Rizwan): two full rows of 5. Card fills
+        // its 5-across cell width and half the grid height;
+        // poster Crop-fills the space above the bottom title
+        // (centre crop, no distortion), name at the BOTTOM.
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+        Column(
+            modifier = Modifier
+                .testTag(testTag)
+                .fillMaxWidth()
+                .height(cardHeight)
+                .clip(RoundedCornerShape(14.dp))
+                .background(glass.searchFill)
+                .border(0.5.dp, glass.borderSubtle, RoundedCornerShape(14.dp))
+                .tvClickable(shape = RoundedCornerShape(14.dp), focusedScale = 1.03f, onClick = onClick)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(cardHeight - titleHeight)
+                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                    .background(Color.Black.copy(alpha = 0.5f))
+            ) {
+                if (posterUrl.isNotBlank()) {
+                    val context = LocalContext.current
+                    AsyncImage(
+                        model = remember(posterUrl) {
+                            posterRequest(context, posterUrl, 640, 360)
+                        },
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                if (rating.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "\u2605 $rating",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFCD34D),
+                            maxLines = 1
+                        )
+                    }
+                }
+                if (uploadedLabel.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xB808142C))
+                            .border(0.5.dp, glass.linkCyan.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = uploadedLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = glass.linkCyan,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .tvClickable(shape = RoundedCornerShape(50), focusedScale = 1.08f, onClick = onToggleFavorite),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = stringResource(R.string.cd_favorite),
+                        tint = if (isFavorite) glass.liveRed else Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            // Name at the bottom: fixed compact block so every
+            // card in the row aligns, 2 lines bold (13sp/16sp
+            // phone, 14sp/18sp taller grids), full card width.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(titleHeight)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (titleHeight < 44.dp) 13.sp else 14.sp,
+                        lineHeight = if (titleHeight < 44.dp) 16.sp else 18.sp
+                    ),
+                    color = glass.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        }
+        return
+    }
     Column(
         modifier = Modifier
             .testTag(testTag)
@@ -636,8 +822,11 @@ private fun PosterCard(
                 .background(Color.Black.copy(alpha = 0.5f))
         ) {
             if (posterUrl.isNotBlank()) {
+                val context = LocalContext.current
                 AsyncImage(
-                    model = posterUrl,
+                    model = remember(posterUrl) {
+                        posterRequest(context, posterUrl, 384, 576)
+                    },
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -694,8 +883,68 @@ private fun PosterCard(
             color = glass.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
         )
+    }
+}
+
+
+/**
+ * Patch 24: one sized, cached poster request shared by the
+ * card and the prefetcher, so both hit the exact same Coil
+ * memory/disk cache entry (no duplicate downloads).
+ *
+ * Cause of slow Series posters: Movies and Series already
+ * shared this card and loader, but Series `cover` URLs are
+ * typically full-size provider/TMDB originals while Movie
+ * `stream_icon` URLs are smaller. With no explicit decode
+ * size, no prefetch and a 100MB disk cache, Series paid
+ * full-size download + decode only when scrolled into view.
+ * Now: decode capped at card size, dark placeholder (fixed
+ * card box, so no layout shift), short crossfade.
+ */
+private fun posterRequest(
+    context: android.content.Context,
+    url: String,
+    widthPx: Int,
+    heightPx: Int
+): ImageRequest = ImageRequest.Builder(context)
+    .data(url)
+    .size(widthPx, heightPx)
+    .memoryCacheKey("$url@${widthPx}x$heightPx")
+    .diskCacheKey("$url@${widthPx}x$heightPx")
+    .placeholder(android.graphics.drawable.ColorDrawable(0xFF0B1220.toInt()))
+    .error(android.graphics.drawable.ColorDrawable(0xFF0B1220.toInt()))
+    .crossfade(120)
+    .build()
+
+/**
+ * Patch 24: enqueue posters for the visible rows plus the
+ * next ~3 rows ahead of scroll, each URL once per screen
+ * visit. Same request/key as PosterCard, so scrolling into
+ * a prefetched card is a cache hit, not a new download.
+ */
+@Composable
+private fun PrefetchPosters(
+    urls: List<String>,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState
+) {
+    val context = LocalContext.current
+    val imageLoader: ImageLoader =
+        remember(context) { Coil.imageLoader(context) }
+    val enqueued = remember { mutableSetOf<String>() }
+    LaunchedEffect(urls, gridState) {
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 9
+        }.collect { lastVisible ->
+            val end = (lastVisible + 16).coerceAtMost(urls.size)
+            for (i in 0 until end) {
+                val url = urls[i]
+                if (url.isNotBlank() && enqueued.add(url)) {
+                    imageLoader.enqueue(posterRequest(context, url, 640, 360))
+                }
+            }
+        }
     }
 }
 
@@ -710,6 +959,70 @@ private fun formatUploadBadge(rawEpoch: Long): String {
         diffSec < 7L * 86_400L -> "${diffSec / 86_400L}d ago"
         diffSec < 365L * 86_400L -> SimpleDateFormat("d MMM", Locale.US).format(Date(epochSec * 1000L))
         else -> SimpleDateFormat("MMM yyyy", Locale.US).format(Date(epochSec * 1000L))
+    }
+}
+
+/**
+ * Patch 23: shared Movies/Series detail backdrop.
+ * Full-bleed rectangular crop only (rounded panel corners),
+ * blurred on API 31+ and dimmed under a canvas gradient so
+ * text stays readable. URL changes (poster -> enriched
+ * backdrop) crossfade in place - no scale, no circular
+ * mask, no expanding artwork.
+ */
+@Composable
+private fun DetailBackdrop(url: String, contentDescription: String) {
+    val glass = LocalBeamGlass.current
+    if (url.isBlank()) return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        Crossfade(
+            targetState = url,
+            animationSpec = tween(300, easing = FastOutSlowInEasing),
+            label = "detailBackdrop"
+        ) { model ->
+            AsyncImage(
+                model = model,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Modifier.blur(18.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            glass.canvas.copy(alpha = 0.96f),
+                            glass.canvas.copy(alpha = 0.74f)
+                        )
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            glass.canvas.copy(alpha = 0.55f)
+                        )
+                    )
+                )
+        )
     }
 }
 
@@ -731,23 +1044,10 @@ private fun VodDetailView(
     val isLoadingMeta = !vod.detailLoaded || vod.metadataJson.isBlank()
 
     Box(modifier = modifier.fillMaxSize().glassPanel(cornerRadius = 16.dp, strongBorder = true)) {
-        if (vod.backdropUrl.isNotBlank() || vod.streamIcon.isNotBlank()) {
-            AsyncImage(
-                model = vod.backdropUrl.ifBlank { vod.streamIcon },
-                contentDescription = vod.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(glass.canvas.copy(alpha = 0.96f), glass.canvas.copy(alpha = 0.78f))
-                        )
-                    )
-            )
-        }
+        DetailBackdrop(
+            url = vod.backdropUrl.ifBlank { vod.streamIcon },
+            contentDescription = vod.name
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -864,8 +1164,13 @@ private fun SeriesDetailView(
     val expandedEpisodeIds = remember(series.seriesId) { mutableStateMapOf<String, Boolean>() }
     val isLoadingMeta = !series.detailLoaded || series.metadataJson.isBlank()
 
+    Box(modifier = modifier.fillMaxSize().glassPanel(cornerRadius = 16.dp, strongBorder = true)) {
+        DetailBackdrop(
+            url = series.backdropUrl.ifBlank { series.cover },
+            contentDescription = series.name
+        )
     Row(
-        modifier = modifier.fillMaxSize().glassPanel(cornerRadius = 16.dp, strongBorder = true).padding(12.dp),
+        modifier = Modifier.fillMaxSize().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         LazyColumn(
@@ -1054,6 +1359,7 @@ private fun SeriesDetailView(
                 }
             }
         }
+    }
     }
 }
 

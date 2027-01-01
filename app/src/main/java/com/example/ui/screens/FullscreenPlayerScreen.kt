@@ -34,9 +34,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -85,6 +87,7 @@ import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -125,7 +128,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -137,7 +139,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import com.example.R
 import com.example.data.local.LiveChannelEntity
 import com.example.data.local.MediaType
 import com.example.player.PlayerAspectMode
@@ -163,6 +164,8 @@ private enum class PlayerMenuType {
     ASPECT
 }
 
+// Patch 14 fix: Slider thumb/track lambdas + SliderState are experimental Material3.
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullscreenPlayerScreen(
     playerState: PlayerUiState,
@@ -697,6 +700,24 @@ fun FullscreenPlayerScreen(
                         )
                     )
             ) {
+                // Patch 14: tap outside a player menu closes it.
+                // Scrim sits under top/bottom controls (later
+                // children), so menu and buttons stay tappable.
+                if (activeMenu != PlayerMenuType.NONE) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember {
+                                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                                },
+                                indication = null
+                            ) {
+                                activeMenu = PlayerMenuType.NONE
+                                interactionTick++
+                            }
+                    )
+                }
                 // Top Bar
                 Row(
                     modifier = Modifier
@@ -952,8 +973,15 @@ fun FullscreenPlayerScreen(
                             Text(
                                 text = formatDuration(playerState.positionMs),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
+                                color = Color.White,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.widthIn(min = 44.dp)
                             )
+                            // Patch 14: custom round-dot thumb. Material3's
+                            // default thumb is a vertical red bar - Rizwan
+                            // circled it on device. Dot centred on track,
+                            // grows a lil while scrubbing; track shows
+                            // played (red) vs buffered (bright) vs rest.
                             Slider(
                                 value = playerState.positionMs.toFloat().coerceIn(0f, playerState.durationMs.toFloat()),
                                 onValueChange = { pos ->
@@ -968,6 +996,42 @@ fun FullscreenPlayerScreen(
                                     activeTrackColor = glass.seekBarRed,
                                     inactiveTrackColor = Color.White.copy(alpha = 0.28f)
                                 ),
+                                thumb = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (isSeeking) 20.dp else 16.dp)
+                                            .shadow(4.dp, CircleShape)
+                                            .clip(CircleShape)
+                                            .background(glass.seekBarRed, CircleShape)
+                                            .border(2.dp, Color.White, CircleShape)
+                                    )
+                                },
+                                track = { sliderState ->
+                                    val range = sliderState.valueRange
+                                    val span = (range.endInclusive - range.start).coerceAtLeast(1f)
+                                    val playedFrac = ((sliderState.value - range.start) / span).coerceIn(0f, 1f)
+                                    val bufferedFrac = (playerState.bufferedMs.toFloat() / span).coerceIn(0f, 1f)
+                                    BoxWithConstraints(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color.White.copy(alpha = 0.28f))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(maxWidth * bufferedFrac)
+                                                .fillMaxHeight()
+                                                .background(Color.White.copy(alpha = 0.55f))
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .width(maxWidth * playedFrac)
+                                                .fillMaxHeight()
+                                                .background(glass.seekBarRed)
+                                        )
+                                    }
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("player_seek_bar")
@@ -991,7 +1055,9 @@ fun FullscreenPlayerScreen(
                             Text(
                                 text = formatDuration(playerState.durationMs),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
+                                color = Color.White,
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.widthIn(min = 44.dp)
                             )
                         }
                     } else {
@@ -1375,14 +1441,29 @@ private fun PlayerPopoverMenu(
     onSelectChannel: (LiveChannelEntity) -> Unit
 ) {
     val glass = LocalBeamGlass.current
-    val menuHeight = if (menuType == PlayerMenuType.SUBTITLES) 224.dp else 178.dp
+    // Patch 14: compact frost popover, sized to content, centred.
+    // Was a full-width tall sheet with small text and "Active"
+    // clipped at the edge; over video it is always dark frost
+    // (cinema chrome), whatever the app light/dark theme.
+    val menuMaxHeight = if (menuType == PlayerMenuType.SUBTITLES) 224.dp else 196.dp
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(menuHeight)
-            .clip(RoundedCornerShape(16.dp))
-            .background(glass.menuSurface)
-            .border(0.5.dp, glass.borderStrong, RoundedCornerShape(16.dp))
+            .widthIn(min = 300.dp, max = 440.dp)
+            .fillMaxWidth(0.62f)
+            .heightIn(max = menuMaxHeight)
+            .shadow(18.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xF21C2638),
+                        Color(0xF2111826)
+                    )
+                ),
+                RoundedCornerShape(18.dp)
+            )
+            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
             .clickable(enabled = false) {}
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1395,11 +1476,11 @@ private fun PlayerPopoverMenu(
             PlayerMenuType.ASPECT -> "Aspect Ratio"
             PlayerMenuType.NONE -> ""
         }
-        Text(title, style = MaterialTheme.typography.titleSmall, color = glass.linkCyan)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = Color.White)
 
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.fillMaxHeight()
+            modifier = Modifier.heightIn(max = menuMaxHeight - 44.dp)
         ) {
             when (menuType) {
                 PlayerMenuType.CHANNELS -> {
@@ -1513,6 +1594,7 @@ private fun PlayerPopoverMenu(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -1528,11 +1610,14 @@ private fun PopoverRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .minimumInteractiveComponentSize()
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) glass.accentFill else glass.searchFill)
+            .background(
+                if (selected) glass.accentFill
+                else Color.White.copy(alpha = 0.07f)
+            )
             .tvClickable(shape = RoundedCornerShape(12.dp), focusedScale = 1.02f, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1554,19 +1639,40 @@ private fun PopoverRow(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                 ),
-                color = if (selected) Color.White else glass.textPrimary,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         val tag = badgeText ?: if (selected) "Active" else null
         if (tag != null) {
-            Text(
-                text = tag,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) Color.White else glass.linkCyan,
-                modifier = Modifier.padding(start = 8.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                if (selected && badgeText == null) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Text(
+                    text = tag,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

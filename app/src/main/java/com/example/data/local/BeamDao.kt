@@ -101,6 +101,7 @@ interface BeamDao {
         SELECT * FROM vod_items
         WHERE (:minAdded = 0 OR (CASE WHEN added > 10000000000 THEN added / 1000 ELSE added END) >= :minAdded)
         ORDER BY
+            CASE WHEN :sortMode = 'DEFAULT' THEN providerOrder ELSE 0 END ASC,
             CASE WHEN :sortMode = 'PRIORITY' THEN
                 CASE
                     WHEN LOWER(name) LIKE '%netflix%' OR
@@ -133,6 +134,7 @@ interface BeamDao {
         WHERE categoryId = :categoryId
           AND (:minAdded = 0 OR (CASE WHEN added > 10000000000 THEN added / 1000 ELSE added END) >= :minAdded)
         ORDER BY
+            CASE WHEN :sortMode = 'DEFAULT' THEN providerOrder ELSE 0 END ASC,
             CASE WHEN :sortMode = 'RATING' THEN CAST(rating AS REAL) ELSE 0 END DESC,
             CASE WHEN :sortMode IN ('LATEST', 'PRIORITY') THEN
                 (CASE WHEN added > 10000000000 THEN added / 1000 ELSE added END)
@@ -150,6 +152,7 @@ interface BeamDao {
         WHERE streamId IN (SELECT CAST(contentId AS INTEGER) FROM favorites WHERE mediaType = 'VOD')
           AND (:minAdded = 0 OR (CASE WHEN added > 10000000000 THEN added / 1000 ELSE added END) >= :minAdded)
         ORDER BY
+            CASE WHEN :sortMode = 'DEFAULT' THEN providerOrder ELSE 0 END ASC,
             CASE WHEN :sortMode = 'RATING' THEN CAST(rating AS REAL) ELSE 0 END DESC,
             CASE WHEN :sortMode IN ('LATEST', 'PRIORITY') THEN
                 (CASE WHEN added > 10000000000 THEN added / 1000 ELSE added END)
@@ -187,6 +190,7 @@ interface BeamDao {
         SELECT * FROM series_items
         WHERE (:minModified = 0 OR (CASE WHEN lastModified > 10000000000 THEN lastModified / 1000 ELSE lastModified END) >= :minModified)
         ORDER BY
+            CASE WHEN :sortMode = 'DEFAULT' THEN providerOrder ELSE 0 END ASC,
             CASE WHEN :sortMode = 'PRIORITY' THEN
                 CASE
                     WHEN LOWER(name) LIKE '%netflix%' OR
@@ -219,6 +223,7 @@ interface BeamDao {
         WHERE categoryId = :categoryId
           AND (:minModified = 0 OR (CASE WHEN lastModified > 10000000000 THEN lastModified / 1000 ELSE lastModified END) >= :minModified)
         ORDER BY
+            CASE WHEN :sortMode = 'DEFAULT' THEN providerOrder ELSE 0 END ASC,
             CASE WHEN :sortMode = 'RATING' THEN CAST(rating AS REAL) ELSE 0 END DESC,
             CASE WHEN :sortMode IN ('LATEST', 'PRIORITY') THEN
                 (CASE WHEN lastModified > 10000000000 THEN lastModified / 1000 ELSE lastModified END)
@@ -236,6 +241,7 @@ interface BeamDao {
         WHERE seriesId IN (SELECT CAST(contentId AS INTEGER) FROM favorites WHERE mediaType = 'SERIES')
           AND (:minModified = 0 OR (CASE WHEN lastModified > 10000000000 THEN lastModified / 1000 ELSE lastModified END) >= :minModified)
         ORDER BY
+            CASE WHEN :sortMode = 'DEFAULT' THEN providerOrder ELSE 0 END ASC,
             CASE WHEN :sortMode = 'RATING' THEN CAST(rating AS REAL) ELSE 0 END DESC,
             CASE WHEN :sortMode IN ('LATEST', 'PRIORITY') THEN
                 (CASE WHEN lastModified > 10000000000 THEN lastModified / 1000 ELSE lastModified END)

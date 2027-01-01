@@ -109,6 +109,7 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val bufferedMs: Long = 0L,
     val reconnectAttempt: Int = 0,
     val maxReconnectAttempts: Int = 3,
     val statusNotice: String? = null,
@@ -1531,10 +1532,11 @@ class StreamPlayerController(
                         }
                     }
                     val dur = player.duration.coerceAtLeast(0L)
+                    val buffered = player.bufferedPosition.coerceAtLeast(0L)
                     val cur = _state.value
-                    // Only emit when position/duration actually changed to avoid unnecessary recompositions
-                    if (cur.positionMs != pos || cur.durationMs != dur) {
-                        _state.value = cur.copy(positionMs = pos, durationMs = dur)
+                    // Only emit when position/duration/buffered actually changed
+                    if (cur.positionMs != pos || cur.durationMs != dur || cur.bufferedMs != buffered) {
+                        _state.value = cur.copy(positionMs = pos, durationMs = dur, bufferedMs = buffered)
                     }
                     checkpointCounter++
                     if (checkpointCounter >= 10) {

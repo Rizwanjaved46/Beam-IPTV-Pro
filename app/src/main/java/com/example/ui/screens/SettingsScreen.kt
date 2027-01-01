@@ -40,8 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +59,7 @@ import com.example.R
 import com.example.data.SyncProgress
 import com.example.data.local.AccentSwatch
 import com.example.data.local.GlassTheme
+import com.example.data.local.NavLabelMode
 import com.example.data.local.BeamPreferences
 import com.example.data.local.BufferProfile
 import com.example.data.local.ThemeMode
@@ -89,6 +88,7 @@ fun SettingsScreen(
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetAccentSwatch: (AccentSwatch) -> Unit,
     onSetGlassTheme: (GlassTheme) -> Unit,
+    onSetNavLabelMode: (NavLabelMode) -> Unit = {},
     onSetDynamicColor: (Boolean) -> Unit,
     onSetAuroraBackground: (Boolean) -> Unit,
     onSetBufferProfile: (BufferProfile) -> Unit,
@@ -288,6 +288,22 @@ fun SettingsScreen(
                     }
                 }
 
+                Text("Nav Labels", style = MaterialTheme.typography.labelLarge, color = glass.textPrimary)
+                Text(
+                    "Bottom navigation label mode. Selected label is the Cine IPTV default.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glass.textSecondary
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(NavLabelMode.entries) { mode ->
+                        SelectPill(
+                            label = mode.label,
+                            selected = mode == prefs.navLabelMode,
+                            onClick = { onSetNavLabelMode(mode) }
+                        )
+                    }
+                }
+
                 Text("Accent Swatch", style = MaterialTheme.typography.labelLarge, color = glass.textPrimary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     items(AccentSwatch.entries) { swatch ->
@@ -400,14 +416,14 @@ fun SettingsScreen(
 
         // About
         item {
-            SettingsSectionCard(title = "About Beam IPTV", icon = Icons.Rounded.Info) {
+            SettingsSectionCard(title = "About Cine IPTV", icon = Icons.Rounded.Info) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.beam_logo_mark),
-                        contentDescription = stringResource(R.string.cd_beam_logo),
+                        contentDescription = stringResource(R.string.cd_cine_logo),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(44.dp)
@@ -416,7 +432,7 @@ fun SettingsScreen(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Beam IPTV v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            text = "Cine IPTV v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             color = glass.textPrimary
                         )
@@ -428,13 +444,13 @@ fun SettingsScreen(
                     }
                 }
                 Text(
-                text = "Native Kotlin · Jetpack Compose · OkHttp IPv4-first · Media3 ExoPlayer · Native Android PiP (no overlay permission).",
+                text = "Native Kotlin  Jetpack Compose  OkHttp IPv4-first  Media3 ExoPlayer  Native Android PiP (no overlay permission).",
                 style = MaterialTheme.typography.bodySmall,
                 color = glass.textSecondary
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Lite also available (GitHub build) — streamlined edition without Pro modules.",
+                text = "Beam IPTV Lite also available (GitHub build)  streamlined edition without Pro modules.",
                 style = MaterialTheme.typography.bodySmall,
                 color = glass.textSecondary
             )

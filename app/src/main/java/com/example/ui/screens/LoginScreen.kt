@@ -17,7 +17,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -226,7 +225,7 @@ private fun LoginFormView(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.beam_logo_mark),
-                    contentDescription = stringResource(R.string.cd_beam_logo),
+                    contentDescription = stringResource(R.string.cd_cine_logo),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -495,7 +494,7 @@ private fun LoginFormView(
 
             // Disclaimer (same wording as README.md)
             Text(
-                text = "Beam IPTV is strictly a media player application. It does not " +
+                text = "Cine IPTV is strictly a media player application. It does not " +
                     "supply, endorse, or stream any media content. Users must provide " +
                     "their own legally authorized IPTV subscription or server credentials.",
                 style = MaterialTheme.typography.labelSmall,
@@ -680,7 +679,7 @@ private fun SyncAnimationView(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.beam_logo_mark),
-                    contentDescription = stringResource(R.string.cd_beam_logo),
+                    contentDescription = stringResource(R.string.cd_cine_logo),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

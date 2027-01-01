@@ -11,6 +11,9 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import com.example.player.StreamPlayerController
 
 class AppContainer(application: Application) {
@@ -57,9 +60,26 @@ class BeamApplication : Application(), ImageLoaderFactory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100L * 1024 * 1024)
+                    .maxSizeBytes(250L * 1024 * 1024)
                     .build()
             }
             .respectCacheHeaders(false)
+            // Patch 24: poster hosts serve many small files;
+            // OkHttp's default 5 requests/host serialised a
+            // 10-card grid (worst on full-size Series covers).
+            // 16/host lets a full two-row grid load in
+            // parallel; disk cache 100MB -> 250MB so Series
+            // covers survive between visits instead of
+            // re-downloading after Movie posters evict them.
+            .okHttpClient {
+                OkHttpClient.Builder()
+                    .dispatcher(Dispatcher().apply {
+                        maxRequests = 32
+                        maxRequestsPerHost = 16
+                    })
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .build()
+            }
             .build()
 }

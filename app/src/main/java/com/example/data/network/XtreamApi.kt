@@ -45,7 +45,23 @@ class XtreamApi(private val http: IptvHttp) {
             throw IllegalStateException("Authentication failed. Check username or password.")
         }
         val status = userInfo.optString("status", "Active")
-        val expDate = userInfo.optString("exp_date", "0").toLongOrNull() ?: 0L
+        // exp_date arrives as unix seconds, but some panels send
+        // it as a JSON number, milliseconds, or null/"null".
+        // Parse all of those; 0 means provider sent no expiry
+        // (header pill then shows the "Active" fallback).
+        val expRaw = userInfo.opt("exp_date")
+        val expParsed = when (expRaw) {
+            is Number -> expRaw.toLong()
+            is String -> expRaw.trim().toLongOrNull()
+                ?: expRaw.trim().toDoubleOrNull()?.toLong()
+                ?: 0L
+            else -> 0L
+        }
+        val expDate = if (expParsed > 100_000_000_000L) {
+            expParsed / 1000L
+        } else {
+            expParsed.coerceAtLeast(0L)
+        }
         val activeCons = userInfo.optString("active_cons", "0").toIntOrNull() ?: 0
         val maxCons = userInfo.optString("max_connections", "1").toIntOrNull()?.coerceAtLeast(1) ?: 1
         return account.copy(
@@ -133,7 +149,8 @@ class XtreamApi(private val http: IptvHttp) {
                     categoryId = obj.optString("category_id").takeIf { it != "null" }.orEmpty(),
                     rating = obj.optString("rating").takeIf { it != "null" && it != "0" }.orEmpty(),
                     containerExtension = obj.optString("container_extension", "mp4").ifBlank { "mp4" },
-                    added = normalizeEpochSeconds(obj.optString("added"))
+                    added = normalizeEpochSeconds(obj.optString("added")),
+                    providerOrder = i
                 )
             )
         }
@@ -290,7 +307,8 @@ class XtreamApi(private val http: IptvHttp) {
                     releaseDate = obj.optString("releaseDate").takeIf { it != "null" }.orEmpty(),
                     genre = obj.optString("genre").takeIf { it != "null" }.orEmpty(),
                     backdropUrl = backdrop,
-                    lastModified = normalizeEpochSeconds(obj.optString("last_modified"))
+                    lastModified = normalizeEpochSeconds(obj.optString("last_modified")),
+                    providerOrder = i
                 )
             )
         }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Patch 19: intentionally blank - same colour as the splash
+     background, so the system splash is a plain navy field and
+     the logo only appears in the Compose launch animation. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#070C24" />
+</shape>

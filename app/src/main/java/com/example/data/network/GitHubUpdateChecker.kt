@@ -48,14 +48,14 @@ class GitHubUpdateChecker(baseClient: OkHttpClient) {
 
     fun checkLatestRelease(rawRepo: String, currentVersionName: String): UpdateCheckResult {
         val slug = normalizeRepoSlug(rawRepo)
-            ?: return UpdateCheckResult.Error("Enter a valid GitHub repo (e.g. owner/beam-iptv).")
+            ?: return UpdateCheckResult.Error("Enter a valid GitHub repo (e.g. owner/cine-iptv).")
 
         val apiUrl = "https://api.github.com/repos/$slug/releases/latest"
         val request = Request.Builder()
             .url(apiUrl)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "BeamIPTV-Android/$currentVersionName")
+            .header("User-Agent", "CineIPTV-Android/$currentVersionName")
             .get()
             .build()
 

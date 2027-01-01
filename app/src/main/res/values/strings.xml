@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Beam-IPTV Pro</string>
+    <string name="app_name">Cine IPTV</string>
     <string name="search_placeholder">Search channels, movies, series</string>
     <string name="search_categories">Search categories</string>
     <string name="tap_for_fullscreen">Tap for fullscreen</string>
@@ -22,7 +22,7 @@
     <string name="cd_choose_category">Choose category</string>
     <string name="cd_pip">Enter Picture-in-Picture</string>
     <string name="cd_close">Close</string>
-    <string name="cd_beam_logo">Beam IPTV logo</string>
+    <string name="cd_cine_logo">Cine IPTV logo</string>
     <string name="cd_collapse_menu">Collapse menu</string>
     <string name="splash_subtitle">Live TV · Movies · Series</string>
     <string name="credit_prefix">Design and created by</string>

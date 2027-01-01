@@ -62,7 +62,9 @@ data class VodEntity(
     val duration: String = "",
     val backdropUrl: String = "",
     val metadataJson: String = "",
-    val detailLoaded: Boolean = false
+    val detailLoaded: Boolean = false,
+    // Patch 14: provider fetch order for Default sort.
+    val providerOrder: Int = 0
 )
 
 @Entity(
@@ -83,7 +85,8 @@ data class SeriesEntity(
     val backdropUrl: String = "",
     val lastModified: Long = 0L,
     val metadataJson: String = "",
-    val detailLoaded: Boolean = false
+    val detailLoaded: Boolean = false,
+    val providerOrder: Int = 0
 )
 
 @Entity(

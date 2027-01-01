@@ -5,7 +5,6 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,12 +12,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,7 +53,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ViewSidebar
@@ -75,6 +76,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -83,6 +86,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -104,6 +108,7 @@ import com.example.ui.components.glassPanel
 import com.example.ui.components.tvClickable
 import com.example.ui.theme.BeamTokens
 import com.example.ui.theme.LocalBeamGlass
+import com.example.ui.theme.beamGlassSheen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -161,6 +166,7 @@ fun LiveTvScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val containerMaxWidth = maxWidth
+        val containerMaxHeight = maxHeight
         val canPinCategories = categoriesPinned && containerMaxWidth >= 660.dp
 
         if (!isConfigured && channels.isEmpty()) {
@@ -279,9 +285,34 @@ fun LiveTvScreen(
                         onSearchChange = onCategorySearchChange
                     )
 
-                    // Channels panel — smoothly resizes when categories sidebar expands/collapses
+                    // Patch 14 (Rizwan device verdict): channel
+                    // panel only blue-box width - Patch 13 expanded
+                    // it too far, hearts drifted outside the box and
+                    // the player shrank. Channel + EPG now share ONE
+                    // line (overhead 44 + gap 6 = 50dp, was 80), so
+                    // the player grows taller/wider, still exact
+                    // 16:9, no black borders. Panel capped at 47%
+                    // of container / 460dp; extra right-pane width
+                    // is quiet canvas beside the centred player,
+                    // never black bars inside it.
+                    val rightOverhead = 50.dp
+                    val idealPlayerHeight =
+                        (containerMaxHeight - rightOverhead).coerceAtLeast(90.dp)
+                    val idealPlayerWidth = idealPlayerHeight * (16f / 9f)
+                    val categoriesWidth = if (canPinCategories) 160.dp else 0.dp
+                    val splitGaps = if (canPinCategories) 16.dp else 8.dp
+                    val expandedChannelsWidth = containerMaxWidth -
+                        categoriesWidth - splitGaps - idealPlayerWidth
+                    val minChannelsWidth =
+                        minOf(236.dp, containerMaxWidth * 0.40f)
+                    val maxChannelsWidth = maxOf(
+                        minChannelsWidth,
+                        minOf(460.dp, containerMaxWidth * 0.47f)
+                    )
+                    val targetChannelsWidth = expandedChannelsWidth
+                        .coerceIn(minChannelsWidth, maxChannelsWidth)
                     val channelsPanelWidth by animateDpAsState(
-                        targetValue = if (canPinCategories) 236.dp else 292.dp,
+                        targetValue = targetChannelsWidth,
                         animationSpec = spring(
                             dampingRatio = BeamTokens.NavSpringDamping,
                             stiffness = BeamTokens.NavSpringStiffness
@@ -399,185 +430,216 @@ fun LiveTvScreen(
                     }
                 }
 
-                // Right preview + channel title + NOW/NEXT EPG card
-                Column(
+                // Right pane (Patch 12): EPG one line, channel title,
+                // then big true 16:9 player. EPG dropdown floats OVER
+                // the player; expanding never shrinks/moves the player.
+                var epgExpanded by remember(selectedChannel?.streamId) {
+                    mutableStateOf(false)
+                }
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 ) {
-                    // 16:9 Live Preview Box
-                    Box(
-                        modifier = Modifier
-                            .testTag("live_preview_player_box")
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.Black)
-                            .border(0.5.dp, glass.borderStrong, RoundedCornerShape(16.dp))
-                            .clickable(onClick = onEnterFullscreen)
-                    ) {
-                        if (playerState.currentRequest != null) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    PlayerView(ctx).apply {
-                                        useController = false
-                                        player = playerController.exoPlayer
-                                        resizeMode = playerState.aspectMode.resizeMode
-                                    }
-                                },
-                                update = { view ->
-                                    view.player = playerController.exoPlayer
-                                    view.resizeMode = playerState.aspectMode.resizeMode
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier.align(Alignment.Center),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LiveTv,
-                                    contentDescription = null,
-                                    tint = glass.textSecondary.copy(alpha = 0.6f),
-                                    modifier = Modifier.size(34.dp)
-                                )
-                                Text(
-                                    text = "Select a channel to start live preview",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = glass.textSecondary
-                                )
-                            }
-                        }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        EpgLinePill(
+                            channel = selectedChannel,
+                            upcomingPrograms = upcomingEpg,
+                            expanded = epgExpanded,
+                            onToggle = { epgExpanded = !epgExpanded }
+                        )
 
-                        if (playerState.isBuffering && playerState.errorMessage == null) {
-                            CircularProgressIndicator(
-                                color = glass.accent,
-                                strokeWidth = 2.5.dp,
-                                modifier = Modifier.size(30.dp).align(Alignment.Center)
-                            )
-                        }
+                        Spacer(Modifier.height(6.dp))
 
-                        if (playerState.errorMessage != null) {
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(16.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.Black.copy(alpha = 0.80f))
-                                    .border(0.5.dp, glass.liveRed.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
-                                    .clickable { playerController.retry() }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = playerState.errorMessage,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White,
-                                    maxLines = 5,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Tap to retry",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = glass.linkCyan
-                                )
-                            }
-                        }
-
-                        Row(
+                        // Player area: largest true 16:9 box that fits,
+                        // centred. Size depends only on pane size, never
+                        // on EPG expanded state.
+                        BoxWithConstraints(
                             modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.TopCenter
                         ) {
-                            LiveBadge()
+                            val playerWidth = minOf(maxWidth, maxHeight * (16f / 9f))
+                            Box(
+                                modifier = Modifier
+                                    .testTag("live_preview_player_box")
+                                    .width(playerWidth)
+                                    .aspectRatio(16f / 9f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.Black)
+                                    .border(0.5.dp, glass.borderStrong, RoundedCornerShape(16.dp))
+                                    .clickable(onClick = onEnterFullscreen)
+                            ) {
                             if (playerState.currentRequest != null) {
-                                Box(
+                                AndroidView(
+                                    factory = { ctx ->
+                                        PlayerView(ctx).apply {
+                                            useController = false
+                                            player = playerController.exoPlayer
+                                            // Preview always FIT inside the
+                                            // exact 16:9 box: no letterbox
+                                            // for 16:9, no crop from a
+                                            // fullscreen Fill/Zoom choice.
+                                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        }
+                                    },
+                                    update = { view ->
+                                        view.player = playerController.exoPlayer
+                                        view.resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Column(
+                                    modifier = Modifier.align(Alignment.Center),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LiveTv,
+                                        contentDescription = null,
+                                        tint = glass.textSecondary.copy(alpha = 0.6f),
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                    Text(
+                                        text = "Select a channel to start live preview",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = glass.textSecondary
+                                    )
+                                }
+                            }
+
+                            if (playerState.isBuffering && playerState.errorMessage == null) {
+                                CircularProgressIndicator(
+                                    color = glass.accent,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(30.dp).align(Alignment.Center)
+                                )
+                            }
+
+                            if (playerState.errorMessage != null) {
+                                Column(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color.Black.copy(alpha = 0.65f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .align(Alignment.Center)
+                                        .padding(16.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.Black.copy(alpha = 0.80f))
+                                        .border(0.5.dp, glass.liveRed.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                                        .clickable { playerController.retry() }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "TS",
+                                        text = playerState.errorMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White,
+                                        maxLines = 5,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Tap to retry",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = glass.linkCyan
                                     )
                                 }
                             }
-                        }
 
-                        if (playerState.statusNotice != null) {
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                LiveBadge()
+                                if (playerState.currentRequest != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color.Black.copy(alpha = 0.65f))
+                                            .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "TS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = glass.linkCyan
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (playerState.statusNotice != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(10.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color.Black.copy(alpha = 0.7f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = playerState.statusNotice,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = glass.linkCyan
+                                    )
+                                }
+                            }
+
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
+                                    .align(Alignment.BottomEnd)
                                     .padding(10.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color.Black.copy(alpha = 0.7f))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .background(Color.White.copy(alpha = 0.16f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Text(
-                                    text = playerState.statusNotice,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = glass.linkCyan
+                                    text = stringResource(R.string.tap_for_fullscreen),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White
                                 )
                             }
                         }
 
+                        }
+                    }
+
+                    if (epgExpanded) {
+                        // Tap-outside-to-close scrim. Top padding leaves
+                        // the EPG pill itself tappable to collapse.
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(10.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.tap_for_fullscreen),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    // Title + Resolution Badge row
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = selectedChannel?.name ?: "No channel selected",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = glass.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                                .fillMaxSize()
+                                .padding(top = 50.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { epgExpanded = false }
                         )
-                        if (selectedChannel != null && selectedChannel.qualityTag.isNotBlank()) {
-                            QualityBadge(tag = selectedChannel.qualityTag)
-                        }
-                        if (selectedChannel != null && selectedChannel.tvArchive == 1) {
-                            CatchUpBadge()
-                        }
                     }
 
-                    Spacer(Modifier.height(6.dp))
-
-                    // Inline per-channel EPG NOW / NEXT + expandable schedule card
-                    EpgNowNextCard(
-                        channel = selectedChannel,
-                        upcomingPrograms = upcomingEpg,
-                        onRefreshChannelEpg = onRefreshChannelEpg,
-                        onPlayCatchUp = onPlayCatchUp
-                    )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = epgExpanded,
+                        enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(220, easing = FastOutSlowInEasing)) { -it / 8 },
+                        exit = fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                            slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 8 },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .fillMaxWidth()
+                            .padding(top = 54.dp)
+                            .zIndex(2f)
+                    ) {
+                        EpgGlassDropdown(
+                            channel = selectedChannel,
+                            upcomingPrograms = upcomingEpg,
+                            onRefreshChannelEpg = onRefreshChannelEpg,
+                            onPlayCatchUp = onPlayCatchUp
+                        )
+                    }
                 }
             }
             }
@@ -1081,8 +1143,165 @@ private fun ChannelGridCard(
     }
 }
 
+private fun epgCurrent(programs: List<EpgProgramEntity>): EpgProgramEntity? {
+    val now = System.currentTimeMillis()
+    return programs.firstOrNull { now in it.startUtcMs..it.endUtcMs }
+        ?: programs.firstOrNull()
+}
+
+private fun epgNext(
+    programs: List<EpgProgramEntity>,
+    current: EpgProgramEntity?
+): EpgProgramEntity? =
+    programs.firstOrNull { current != null && it.startUtcMs >= current.endUtcMs }
+        ?: programs.getOrNull(1)
+
+/**
+ * Patch 12: EPG as one quiet line on top of the right pane.
+ * NOW programme, time, progress, NEXT, chevron. Extra premium
+ * info only — the player below is the main event.
+ */
 @Composable
-private fun EpgNowNextCard(
+private fun EpgLinePill(
+    channel: LiveChannelEntity?,
+    upcomingPrograms: List<EpgProgramEntity>,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val glass = LocalBeamGlass.current
+    val now = System.currentTimeMillis()
+    val current = epgCurrent(upcomingPrograms)
+    val next = epgNext(upcomingPrograms, current)
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val progress = if (current != null && current.endUtcMs > current.startUtcMs) {
+        ((now - current.startUtcMs).toFloat() /
+            (current.endUtcMs - current.startUtcMs).toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "epgChevron"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .testTag("live_epg_pill")
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        glass.menuSurface.copy(alpha = 0.78f),
+                        glass.menuSurface.copy(alpha = 0.62f)
+                    )
+                ),
+                RoundedCornerShape(22.dp)
+            )
+            .beamGlassSheen()
+            .border(
+                width = BeamTokens.Hairline,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.38f),
+                        glass.borderStrong,
+                        glass.rimTint.copy(alpha = 0.18f)
+                    )
+                ),
+                shape = RoundedCornerShape(22.dp)
+            )
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Patch 14: channel name + EPG in the same line, as in
+        // Rizwan's proposed photo - one line total above player.
+        Text(
+            text = channel?.name ?: "No channel selected",
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = glass.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1.2f)
+        )
+        if (channel != null && channel.qualityTag.isNotBlank()) {
+            QualityBadge(tag = channel.qualityTag)
+        }
+        if (channel != null && channel.tvArchive == 1) {
+            CatchUpBadge()
+        }
+        Text(
+            text = "•",
+            style = MaterialTheme.typography.bodyMedium,
+            color = glass.textSecondary
+        )
+        Text(
+            text = "NOW",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = glass.liveRed
+        )
+        Text(
+            text = current?.title ?: "Live programme information unavailable",
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = glass.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = if (current != null) {
+                "${timeFmt.format(Date(current.startUtcMs))}–" +
+                    timeFmt.format(Date(current.endUtcMs))
+            } else {
+                "--:--–--:--"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = glass.textSecondary,
+            maxLines = 1
+        )
+        LinearProgressIndicator(
+            progress = { progress },
+            color = glass.accent,
+            trackColor = glass.borderSubtle,
+            modifier = Modifier
+                .width(48.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+        )
+        Text(
+            text = if (next != null) {
+                "NEXT ${timeFmt.format(Date(next.startUtcMs))} · ${next.title}"
+            } else {
+                "NEXT · —"
+            },
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+            color = glass.linkCyan,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 140.dp)
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = if (expanded) "Collapse channel guide" else "Expand channel guide",
+            tint = glass.linkCyan,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(chevronRotation)
+        )
+    }
+}
+
+/**
+ * Patch 12: expanded EPG as a Liquid Glass frost dropdown floating
+ * OVER the player. The player keeps its exact size and position;
+ * video keeps playing underneath. Frosted translucent fill +
+ * specular sheen + rim + soft neutral shadow (no recorded-backdrop
+ * blur library in tree, so this is the honest frost tier — readable
+ * over any video frame, never fake milky glass).
+ */
+@Composable
+private fun EpgGlassDropdown(
     channel: LiveChannelEntity?,
     upcomingPrograms: List<EpgProgramEntity>,
     onRefreshChannelEpg: (LiveChannelEntity) -> Unit,
@@ -1090,25 +1309,43 @@ private fun EpgNowNextCard(
 ) {
     val glass = LocalBeamGlass.current
     val now = System.currentTimeMillis()
-    val current = upcomingPrograms.firstOrNull { now in it.startUtcMs..it.endUtcMs }
-        ?: upcomingPrograms.firstOrNull()
-    val next = upcomingPrograms.firstOrNull { current != null && it.startUtcMs >= current.endUtcMs }
-        ?: upcomingPrograms.getOrNull(1)
+    val current = epgCurrent(upcomingPrograms)
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    var expanded by remember(channel?.streamId) { mutableStateOf(false) }
-
-    val progress = if (current != null && current.endUtcMs > current.startUtcMs) {
-        ((now - current.startUtcMs).toFloat() / (current.endUtcMs - current.startUtcMs).toFloat())
-            .coerceIn(0f, 1f)
-    } else 0f
+    val shape = RoundedCornerShape(18.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassPanel(cornerRadius = 16.dp)
-            .clickable { expanded = !expanded }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+            .shadow(
+                elevation = 24.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = Color.Black.copy(alpha = 0.35f)
+            )
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        glass.menuSurface.copy(alpha = 0.88f),
+                        glass.menuSurface.copy(alpha = 0.80f)
+                    )
+                ),
+                shape = shape
+            )
+            .beamGlassSheen()
+            .border(
+                width = BeamTokens.Hairline,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.34f),
+                        glass.borderStrong,
+                        glass.rimTint.copy(alpha = 0.16f)
+                    )
+                ),
+                shape = shape
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1116,112 +1353,63 @@ private fun EpgNowNextCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "NOW · ${current?.title ?: "Live programme information unavailable"}",
+                text = current?.title ?: "Programme guide",
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 color = glass.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (channel != null && current != null && current.hasArchive) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onPlayCatchUp(channel, current) }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = "Watch Catch-Up",
-                            tint = glass.linkCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Catch-Up",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = glass.linkCyan
-                        )
-                    }
-                }
-                if (channel != null) {
+            if (channel != null && current != null && current.hasArchive) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onPlayCatchUp(channel, current) }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh channel EPG",
-                        tint = glass.textSecondary,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onRefreshChannelEpg(channel) }
-                            .padding(2.dp)
+                        imageVector = Icons.Rounded.History,
+                        contentDescription = "Watch Catch-Up",
+                        tint = glass.linkCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Catch-Up",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = glass.linkCyan
                     )
                 }
+            }
+            if (channel != null) {
                 Icon(
-                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Collapse channel guide" else "Expand channel guide",
-                    tint = glass.linkCyan,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "Refresh channel EPG",
+                    tint = glass.textSecondary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onRefreshChannelEpg(channel) }
+                        .padding(2.dp)
                 )
             }
-        }
-
-        if (current != null && current.endUtcMs > current.startUtcMs) {
-            LinearProgressIndicator(
-                progress = { progress },
-                color = glass.accent,
-                trackColor = glass.borderSubtle,
-                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
-            )
         }
 
         Text(
-            text = current?.description?.ifBlank { "Tap to expand this channel's upcoming schedule." }
+            text = current?.description?.ifBlank { "No description for this programme." }
                 ?: "Tap refresh or switch channel to load this channel's guide.",
             style = MaterialTheme.typography.bodySmall,
             color = glass.textSecondary,
-            maxLines = if (expanded) 3 else 1,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
 
-        val nextLabel = if (next != null) {
-            "NEXT · ${next.title} (${timeFmt.format(Date(next.startUtcMs))})"
-        } else {
-            "NEXT · Schedule updates on channel switch"
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = nextLabel,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = glass.linkCyan,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (upcomingPrograms.size > 2) {
-                Text(
-                    text = if (expanded) "Hide" else "+${upcomingPrograms.size - 1} more",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = glass.textSecondary
-                )
-            }
-        }
-
-        // Inline expandable schedule for THIS channel (stays right with the channel!)
-        AnimatedVisibility(visible = expanded && upcomingPrograms.isNotEmpty()) {
+        if (upcomingPrograms.isNotEmpty()) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
-                    .padding(top = 6.dp),
+                    .heightIn(max = 168.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 items(upcomingPrograms, key = { it.id }) { prog ->
@@ -1232,7 +1420,8 @@ private fun EpgNowNextCard(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
                             .background(
-                                if (isLiveNow) glass.accent.copy(alpha = 0.25f) else glass.searchFill
+                                if (isLiveNow) glass.accent.copy(alpha = 0.25f)
+                                else glass.searchFill
                             )
                             .clickable(enabled = channel != null && prog.hasArchive && isPast) {
                                 if (channel != null) onPlayCatchUp(channel, prog)
@@ -1249,7 +1438,8 @@ private fun EpgNowNextCard(
                         Text(
                             text = prog.title,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = if (isLiveNow) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (isLiveNow) FontWeight.Bold
+                                else FontWeight.Medium
                             ),
                             color = glass.textPrimary,
                             maxLines = 1,
@@ -1297,7 +1487,7 @@ private fun LiveEmptyPrompt(onConnect: () -> Unit) {
                 color = glass.textPrimary
             )
             Text(
-                text = "Beam IPTV streams directly over OkHttp + Media3 ExoPlayer with IPv4-first DNS and MPEG-TS (.ts) Live TV.",
+                text = "Cine IPTV streams directly over OkHttp + Media3 ExoPlayer with IPv4-first DNS and MPEG-TS (.ts) Live TV.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = glass.textSecondary
             )

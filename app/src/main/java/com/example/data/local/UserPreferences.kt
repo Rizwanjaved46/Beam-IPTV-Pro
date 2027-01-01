@@ -36,6 +36,17 @@ enum class GlassTheme(val label: String) {
     LIQUID_CHROME("Liquid Chrome")
 }
 
+/**
+ * Animated Nav label modes (Patch 11, trimmed Patch 12).
+ * Two modes only: Selected label (default) or Icons only.
+ * A stored legacy "LABELS" value no longer matches an entry and
+ * migrates to SELECTED_LABEL on read below.
+ */
+enum class NavLabelMode(val label: String) {
+    SELECTED_LABEL("Selected label"),
+    ICONS_ONLY("Icons only")
+}
+
 enum class AccentSwatch(val label: String) {
     ELECTRIC_BLUE("Electric Blue"),
     CINEMA_RED("Cinema Red"),
@@ -117,6 +128,7 @@ data class BeamPreferences(
     val themeMode: ThemeMode = ThemeMode.MIDNIGHT_GLASS,
     val accentSwatch: AccentSwatch = AccentSwatch.ELECTRIC_BLUE,
     val glassTheme: GlassTheme = GlassTheme.GRAPHITE,
+    val navLabelMode: NavLabelMode = NavLabelMode.SELECTED_LABEL,
     val dynamicColor: Boolean = false,
     val auroraBackground: Boolean = true,
     val categoriesPinned: Boolean = true, // Option A default ("categories stay")
@@ -152,6 +164,7 @@ class UserPreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT_SWATCH = stringPreferencesKey("accent_swatch")
         val GLASS_THEME = stringPreferencesKey("glass_theme")
+        val NAV_LABEL_MODE = stringPreferencesKey("nav_label_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AURORA_BACKGROUND = booleanPreferencesKey("aurora_background")
         val CATEGORIES_PINNED = booleanPreferencesKey("categories_pinned")
@@ -196,6 +209,9 @@ class UserPreferencesRepository(private val context: Context) {
             glassTheme = prefs[Keys.GLASS_THEME]?.let { name ->
                 GlassTheme.entries.firstOrNull { it.name == name }
             } ?: GlassTheme.GRAPHITE,
+            navLabelMode = prefs[Keys.NAV_LABEL_MODE]?.let { name ->
+                NavLabelMode.entries.firstOrNull { it.name == name }
+            } ?: NavLabelMode.SELECTED_LABEL,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             auroraBackground = prefs[Keys.AURORA_BACKGROUND] ?: true,
             categoriesPinned = prefs[Keys.CATEGORIES_PINNED] ?: true,
@@ -319,6 +335,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setGlassTheme(theme: GlassTheme) {
         context.beamDataStore.edit { it[Keys.GLASS_THEME] = theme.name }
+    }
+
+    suspend fun setNavLabelMode(mode: NavLabelMode) {
+        context.beamDataStore.edit { it[Keys.NAV_LABEL_MODE] = mode.name }
     }
 
     suspend fun setDynamicColor(enabled: Boolean) {

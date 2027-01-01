@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WatchProgressEntity::class,
         FavoriteEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class BeamDatabase : RoomDatabase() {
@@ -42,13 +42,23 @@ abstract class BeamDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Patch 14: provider order for Default sort.
+                // Existing rows default 0; next sync stamps the
+                // real fetch order. No data loss.
+                db.execSQL("ALTER TABLE vod_items ADD COLUMN providerOrder INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE series_items ADD COLUMN providerOrder INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): BeamDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     BeamDatabase::class.java,
                     "beam_iptv.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { instance = it }
