@@ -160,7 +160,7 @@ fun HomeScreen(
                                 .testTag("home_primary_cta")
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(glass.accent)
+                                .background(glass.accentFill)
                                 .tvClickable(shape = RoundedCornerShape(20.dp), focusedScale = 1.04f) {
                                     if (account.isConfigured) onOpenLiveTv() else onOpenAccountModal()
                                 }

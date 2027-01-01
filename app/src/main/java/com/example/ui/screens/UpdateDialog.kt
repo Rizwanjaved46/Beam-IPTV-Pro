@@ -204,7 +204,7 @@ fun UpdateAvailableDialog(
                             .testTag("update_download_button")
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(glass.accent)
+                            .background(glass.accentFill)
                             .tvClickable(shape = RoundedCornerShape(16.dp), focusedScale = 1.05f) {
                                 onDownload(release.preferredOpenUrl)
                             }

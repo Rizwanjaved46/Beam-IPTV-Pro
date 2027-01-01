@@ -11,13 +11,18 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import com.example.data.local.AccentSwatch
+import com.example.data.local.GlassTheme
 import com.example.data.local.ThemeMode
 
 @Immutable
@@ -43,7 +48,19 @@ data class BeamGlassColors(
     val textNumber: Color,
     val textPlaceholder: Color,
     val seekBarRed: Color,
-    val isDark: Boolean
+    val isDark: Boolean,
+    // Patch 09 glass-theme tokens (Graphite defaults = pre-theme look).
+    /** Solid accent fill behind white text; [accent] itself is for text/icons. */
+    val accentFill: Color = BeamElectricBlue,
+    val auroraDeep: Color = Color(0xFF0C1424),
+    val auroraMid: Color = Color(0xFF14509E),
+    val auroraAccent: Color = BeamElectricBlue,
+    val auroraHighlight: Color = BeamCyan,
+    /** Mid-colour tint already blended into panel/header surfaces. */
+    val panelTint: Color = Color.Transparent,
+    /** Specular rim tint for lens/capsule/panel edges. */
+    val rimTint: Color = BeamCyan,
+    val accentSoft: Color = BeamElectricBlue
 ) {
     /**
      * Opaque-enough glass for floating menus/dialogs (Batch 6.1).
@@ -86,6 +103,7 @@ val LocalBeamGlass = staticCompositionLocalOf {
 fun BeamIptvTheme(
     themeMode: ThemeMode = ThemeMode.MIDNIGHT_GLASS,
     accentSwatch: AccentSwatch = AccentSwatch.ELECTRIC_BLUE,
+    glassTheme: GlassTheme = GlassTheme.GRAPHITE,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -108,7 +126,7 @@ fun BeamIptvTheme(
         secondaryAccentFor(accentSwatch)
     }
 
-    val glass = when {
+    val baseGlass = when {
         !useDark -> BeamGlassColors(
             canvas = LightCanvas,
             panelSurface = LightPanelBg,
@@ -206,6 +224,84 @@ fun BeamIptvTheme(
             isDark = true
         )
     }
+
+    // Patch 09: tinted glass themes. Graphite keeps the exact current
+    // look (accent swatch / dynamic colour still apply there); a tinted
+    // theme owns accent + aurora + panel tint as one palette.
+    val palette = glassPaletteFor(glassTheme)
+    val tinted = if (glassTheme == GlassTheme.GRAPHITE) {
+        baseGlass.copy(
+            accentFill = baseGlass.accent,
+            auroraDeep = palette.deep, auroraMid = palette.mid,
+            auroraAccent = palette.accent, auroraHighlight = palette.highlight,
+            rimTint = baseGlass.linkCyan, accentSoft = baseGlass.accent
+        )
+    } else if (!useDark) {
+        // Light: pale highlight wash, dark neutral text, mid accent.
+        val lightAccent = palette.lightAccent(glassTheme)
+        baseGlass.copy(
+            canvas = lerp(Color.White, palette.highlight, 0.45f),
+            panelSurface = lerp(Color.White, palette.highlight, 0.20f).copy(alpha = 0.90f),
+            headerSurface = lerp(Color.White, palette.highlight, 0.28f).copy(alpha = 0.85f),
+            railTop = lerp(Color.White, palette.highlight, 0.35f),
+            railMid = lerp(Color.White, palette.highlight, 0.20f),
+            railBottom = lerp(Color.White, palette.accent, 0.18f),
+            searchFill = palette.mid.copy(alpha = 0.08f),
+            accent = lightAccent,
+            accentFill = lightAccent,
+            accentGlow = lightAccent.copy(alpha = 0.45f),
+            linkCyan = lightAccent,
+            badgeBorder = lightAccent,
+            auroraDeep = palette.deep, auroraMid = palette.mid,
+            auroraAccent = palette.accent, auroraHighlight = palette.highlight,
+            panelTint = palette.mid.copy(alpha = 0.10f),
+            rimTint = palette.accent, accentSoft = palette.accent
+        )
+    } else {
+        // Dark: palette canvas (AMOLED stays true black), panels keep
+        // their graphite body with only a 10% mid tint blended in.
+        baseGlass.copy(
+            canvas = if (themeMode == ThemeMode.AMOLED) baseGlass.canvas else palette.canvas,
+            panelSurface = lerp(baseGlass.panelSurface, palette.mid, 0.10f)
+                .copy(alpha = baseGlass.panelSurface.alpha),
+            headerSurface = lerp(baseGlass.headerSurface, palette.mid, 0.12f)
+                .copy(alpha = baseGlass.headerSurface.alpha),
+            railTop = lerp(baseGlass.railTop, palette.mid, 0.18f),
+            railMid = lerp(baseGlass.railMid, palette.deep, 0.22f),
+            railBottom = lerp(baseGlass.railBottom, palette.canvas, 0.35f),
+            borderStrong = lerp(Color.White, palette.highlight, 0.45f).copy(alpha = 0.20f),
+            searchFill = palette.mid.copy(alpha = 0.10f),
+            accent = palette.accent,
+            accentFill = palette.accentFill(),
+            accentGlow = palette.accent.copy(alpha = 0.55f),
+            linkCyan = palette.highlight,
+            badgeBorder = palette.accent,
+            auroraDeep = palette.deep, auroraMid = palette.mid,
+            auroraAccent = palette.accent, auroraHighlight = palette.highlight,
+            panelTint = palette.mid.copy(alpha = 0.10f),
+            rimTint = palette.accent, accentSoft = palette.accent
+        )
+    }
+
+    // 300ms colour crossfade on theme change; layout never moves.
+    // Token-only animation, no shader/blur cost on weak tiers.
+    val animCanvas by animateColorAsState(tinted.canvas, tween(300), label = "glassCanvas")
+    val animPanel by animateColorAsState(tinted.panelSurface, tween(300), label = "glassPanel")
+    val animHeader by animateColorAsState(tinted.headerSurface, tween(300), label = "glassHeader")
+    val animAccent by animateColorAsState(tinted.accent, tween(300), label = "glassAccent")
+    val animAccentFill by animateColorAsState(tinted.accentFill, tween(300), label = "glassAccentFill")
+    val animAuroraDeep by animateColorAsState(tinted.auroraDeep, tween(300), label = "auroraDeep")
+    val animAuroraMid by animateColorAsState(tinted.auroraMid, tween(300), label = "auroraMid")
+    val animAuroraAccent by animateColorAsState(tinted.auroraAccent, tween(300), label = "auroraAccent")
+    val animAuroraHighlight by animateColorAsState(tinted.auroraHighlight, tween(300), label = "auroraHighlight")
+    val animRim by animateColorAsState(tinted.rimTint, tween(300), label = "glassRim")
+    val glass = tinted.copy(
+        canvas = animCanvas, panelSurface = animPanel, headerSurface = animHeader,
+        accent = animAccent, accentFill = animAccentFill,
+        auroraDeep = animAuroraDeep, auroraMid = animAuroraMid,
+        auroraAccent = animAuroraAccent, auroraHighlight = animAuroraHighlight,
+        rimTint = animRim, accentSoft = animAccent
+    )
 
     val colorScheme = if (useDark) {
         darkColorScheme(

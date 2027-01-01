@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +60,7 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.SyncProgress
 import com.example.data.local.AccentSwatch
+import com.example.data.local.GlassTheme
 import com.example.data.local.BeamPreferences
 import com.example.data.local.BufferProfile
 import com.example.data.local.ThemeMode
@@ -66,6 +69,7 @@ import com.example.data.network.UpdateCheckResult
 import com.example.ui.components.glassPanel
 import com.example.ui.theme.LocalBeamGlass
 import com.example.ui.theme.accentColorFor
+import com.example.ui.theme.glassPaletteFor
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -84,6 +88,7 @@ fun SettingsScreen(
     onSetCategoriesPinned: (Boolean) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetAccentSwatch: (AccentSwatch) -> Unit,
+    onSetGlassTheme: (GlassTheme) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
     onSetAuroraBackground: (Boolean) -> Unit,
     onSetBufferProfile: (BufferProfile) -> Unit,
@@ -229,6 +234,57 @@ fun SettingsScreen(
                             selected = mode == prefs.themeMode,
                             onClick = { onSetThemeMode(mode) }
                         )
+                    }
+                }
+
+                Text("Glass Theme", style = MaterialTheme.typography.labelLarge, color = glass.textPrimary)
+                Text(
+                    "Tinted Liquid Glass. Graphite keeps the accent swatch below.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glass.textSecondary
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(GlassTheme.entries) { theme ->
+                        val palette = glassPaletteFor(theme)
+                        val selected = theme == prefs.glassTheme
+                        Column(
+                            modifier = Modifier
+                                .width(104.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            palette.canvas, palette.deep,
+                                            palette.mid, palette.accent
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = if (selected) 2.dp else 0.5.dp,
+                                    color = if (selected) palette.highlight else glass.borderSubtle,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .tvClickable(shape = RoundedCornerShape(16.dp)) {
+                                    onSetDynamicColor(false)
+                                    onSetGlassTheme(theme)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .testTag("glass_theme_${theme.name.lowercase()}")
+                        ) {
+                            Spacer(Modifier.height(26.dp))
+                            Text(
+                                text = theme.label,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = if (selected) "Active" else "Tap to apply",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.highlight,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -450,7 +506,7 @@ private fun SelectPill(label: String, selected: Boolean, onClick: () -> Unit) {
             .minimumInteractiveComponentSize()
             .height(34.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (selected) glass.accent else glass.searchFill)
+            .background(if (selected) glass.accentFill else glass.searchFill)
             .border(0.5.dp, if (selected) glass.accent else glass.borderSubtle, RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
@@ -477,7 +533,7 @@ private fun ActionPill(
             .testTag(testTag)
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (primary) glass.accent else glass.searchFill)
+            .background(if (primary) glass.accentFill else glass.searchFill)
             .border(0.5.dp, if (primary) glass.accent else glass.borderStrong, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),

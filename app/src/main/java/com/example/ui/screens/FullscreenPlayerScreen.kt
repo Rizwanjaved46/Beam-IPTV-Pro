@@ -1530,7 +1530,7 @@ private fun PopoverRow(
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) glass.accent else glass.searchFill)
+            .background(if (selected) glass.accentFill else glass.searchFill)
             .tvClickable(shape = RoundedCornerShape(12.dp), focusedScale = 1.02f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1707,7 +1707,7 @@ private fun SubtitleUrlDialog(
                         .testTag("subtitle_url_load_button")
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(glass.accent)
+                        .background(glass.accentFill)
                         .tvClickable(shape = RoundedCornerShape(16.dp), enabled = !loading && urlText.isNotBlank(), onClick = submit)
                         .padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

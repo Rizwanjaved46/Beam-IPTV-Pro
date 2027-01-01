@@ -133,7 +133,7 @@ fun SearchOverlay(
                             .minimumInteractiveComponentSize()
                             .height(34.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (selected) glass.accent else glass.searchFill)
+                            .background(if (selected) glass.accentFill else glass.searchFill)
                             .border(0.5.dp, if (selected) glass.accent else glass.borderSubtle, RoundedCornerShape(50))
                             .clickable { onFilterChange(filter) }
                             .padding(horizontal = 14.dp),

@@ -418,7 +418,7 @@ private fun LoginFormView(
                                 .minimumInteractiveComponentSize()
                                 .height(30.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (selected) glass.accent else Color.White.copy(alpha = 0.08f))
+                                .background(if (selected) glass.accentFill else Color.White.copy(alpha = 0.08f))
                                 .border(
                                     1.dp,
                                     if (selected) glass.linkCyan.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.16f),
@@ -464,7 +464,7 @@ private fun LoginFormView(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(glass.accent, Color(0xFF14A0FF))
+                            colors = listOf(glass.accentFill, glass.linkCyan)
                         )
                     )
                     .border(
@@ -763,7 +763,7 @@ private fun SyncAnimationView(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(glass.accent)
+                        .background(glass.accentFill)
                         .tvClickable(shape = RoundedCornerShape(16.dp), focusedScale = 1.05f, onClick = onRetrySync)
                         .padding(horizontal = 16.dp, vertical = 9.dp)
                 ) {

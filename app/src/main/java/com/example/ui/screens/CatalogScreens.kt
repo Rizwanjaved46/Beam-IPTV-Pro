@@ -472,7 +472,7 @@ private fun SortAndDateFilterBar(
             FilterPill(
                 label = mode.label,
                 selected = mode == sortMode,
-                accentColor = glass.accent,
+                accentColor = glass.accentFill,
                 onClick = { onSelectSortMode(mode) }
             )
         }
@@ -591,7 +591,7 @@ private fun PillChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .minimumInteractiveComponentSize()
             .height(34.dp)
             .clip(RoundedCornerShape(50))
-            .background(if (selected) glass.accent else glass.panelSurface)
+            .background(if (selected) glass.accentFill else glass.panelSurface)
             .border(0.5.dp, if (selected) glass.accent else glass.borderSubtle, RoundedCornerShape(50))
             .tvClickable(shape = RoundedCornerShape(50), focusedScale = 1.05f, onClick = onClick)
             .padding(horizontal = 12.dp),
@@ -802,7 +802,7 @@ private fun VodDetailView(
                                 .testTag("vod_detail_play_button")
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(glass.accent)
+                                .background(glass.accentFill)
                                 .tvClickable(shape = RoundedCornerShape(24.dp), focusedScale = 1.05f, onClick = onPlay)
                                 .padding(horizontal = 22.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -989,7 +989,7 @@ private fun SeriesDetailView(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(glass.accent),
+                                    .background(glass.accentFill),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, "Play episode", tint = Color.White, modifier = Modifier.size(20.dp))

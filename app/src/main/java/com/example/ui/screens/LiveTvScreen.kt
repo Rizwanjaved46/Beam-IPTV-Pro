@@ -1307,7 +1307,7 @@ private fun LiveEmptyPrompt(onConnect: () -> Unit) {
                     .testTag("empty_connect_account_button")
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(glass.accent)
+                    .background(glass.accentFill)
                     .clickable(onClick = onConnect)
                     .padding(horizontal = 24.dp, vertical = 12.dp)
             ) {

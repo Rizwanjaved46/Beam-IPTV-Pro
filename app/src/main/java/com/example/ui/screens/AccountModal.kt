@@ -174,7 +174,7 @@ fun AccountProfileModal(
                             .minimumInteractiveComponentSize()
                             .height(34.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (selected) glass.accent else glass.searchFill)
+                            .background(if (selected) glass.accentFill else glass.searchFill)
                             .border(0.5.dp, if (selected) glass.accent else glass.borderSubtle, RoundedCornerShape(50))
                             .clickable { selectedUa = preset }
                             .padding(horizontal = 12.dp),
@@ -228,7 +228,7 @@ fun AccountProfileModal(
                         .testTag("account_save_refresh_button")
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(glass.accent)
+                        .background(glass.accentFill)
                         .clickable(enabled = !saving) {
                             onSaveAndRefresh(profileName, serverUrl, username, password, selectedUa)
                         }

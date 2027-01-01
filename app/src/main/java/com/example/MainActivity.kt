@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.data.local.GlassTheme
 import com.example.data.local.ThemeMode
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
             BeamIptvTheme(
                 themeMode = prefs.themeMode,
                 accentSwatch = prefs.accentSwatch,
+                glassTheme = prefs.glassTheme,
                 dynamicColor = prefs.dynamicColor
             ) {
                 BeamAppRoot(
@@ -242,13 +244,34 @@ private fun BeamAppRoot(
             .background(glass.canvas)
     ) {
         if (prefsLoaded && prefs.auroraBackground && !isFullscreen && !isInPipMode) {
-            Image(
+            // Patch 09: themed aurora light behind the glass. Gradient
+            // only (no shader), so weak tiers pay nothing. Graphite
+            // keeps the original blurred aurora image on top.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            colors = listOf(
+                                glass.auroraDeep,
+                                glass.auroraMid.copy(alpha = 0.75f),
+                                glass.auroraAccent.copy(alpha = 0.45f),
+                                glass.auroraDeep
+                            )
+                        )
+                    )
+            )
+            if (prefs.glassTheme == GlassTheme.GRAPHITE) Image(
                 painter = painterResource(id = R.drawable.aurora_bg_blurred),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
             val scrimAlpha = when {
+                // Tinted themes: lighter scrim so the coloured light
+                // actually reaches the glass; text sits on panels.
+                prefs.glassTheme != GlassTheme.GRAPHITE ->
+                    if (glass.isDark) 0.48f else 0.58f
                 !glass.isDark -> 0.72f
                 prefs.themeMode == ThemeMode.AMOLED -> 0.68f
                 prefs.themeMode == ThemeMode.DARK -> 0.58f
@@ -388,6 +411,7 @@ private fun BeamAppRoot(
                                     onSetCategoriesPinned = viewModel::setCategoriesPinned,
                                     onSetThemeMode = viewModel::setThemeMode,
                                     onSetAccentSwatch = viewModel::setAccentSwatch,
+                                    onSetGlassTheme = viewModel::setGlassTheme,
                                     onSetDynamicColor = viewModel::setDynamicColor,
                                     onSetAuroraBackground = viewModel::setAuroraBackground,
                                     onSetBufferProfile = viewModel::setBufferProfile,

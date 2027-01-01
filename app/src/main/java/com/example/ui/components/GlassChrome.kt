@@ -1,6 +1,4 @@
 package com.example.ui.components
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
 
 import android.app.Activity
 import android.content.Context
@@ -37,15 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LocalMovies
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sensors
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subscriptions
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -151,11 +143,11 @@ enum class BeamTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("Home", Icons.Rounded.Home, Icons.Rounded.Home),
-    LIVE_TV("Live TV", Icons.Rounded.Sensors, Icons.Rounded.Sensors),
-    MOVIES("Movies", Icons.Rounded.LocalMovies, Icons.Rounded.LocalMovies),
+    HOME("Home", BeamNavIcons.HomeFilled, BeamNavIcons.HomeOutline),
+    LIVE_TV("Live TV", BeamNavIcons.LiveFilled, BeamNavIcons.LiveOutline),
+    MOVIES("Movies", BeamNavIcons.MoviesFilled, BeamNavIcons.MoviesOutline),
     SERIES("Series", Icons.Rounded.Subscriptions, Icons.Rounded.Subscriptions),
-    FAVORITES("Favorites", Icons.Rounded.Star, Icons.Rounded.Star)
+    FAVORITES("Favorites", BeamNavIcons.FavoritesFilled, BeamNavIcons.FavoritesOutline)
 }
 
 @Composable
@@ -196,7 +188,7 @@ fun Modifier.glassPanel(
                 colors = listOf(
                     Color.White.copy(alpha = if (strongBorder) 0.34f else 0.24f),
                     if (strongBorder) glass.borderStrong else glass.borderSubtle,
-                    Color.White.copy(alpha = 0.06f)
+                    glass.rimTint.copy(alpha = 0.14f)
                 )
             ),
             shape = shape
@@ -328,7 +320,7 @@ fun BeamNavigationRail(
         )
 
         RailItemButton(
-            icon = Icons.Rounded.Sync,
+            icon = BeamNavIcons.Refresh,
             label = if (isSyncing) "Syncing..." else stringResource(R.string.nav_refresh_db),
             selected = false,
             expandFraction = expandFraction,
@@ -338,7 +330,7 @@ fun BeamNavigationRail(
         )
 
         RailItemButton(
-            icon = Icons.Rounded.Tune,
+            icon = BeamNavIcons.SettingsOutline,
             label = stringResource(R.string.nav_settings),
             selected = isSettingsActive,
             expandFraction = expandFraction,
@@ -930,7 +922,7 @@ internal fun BeamHoverLens(target: IntRect?, modifier: Modifier = Modifier) {
                     colors = listOf(
                         Color.White.copy(alpha = 0.45f),
                         Color.White.copy(alpha = 0.10f),
-                        glass.linkCyan.copy(alpha = 0.28f)
+                        glass.rimTint.copy(alpha = 0.32f)
                     )
                 ),
                 shape = shape
@@ -968,7 +960,7 @@ fun BeamCapsuleNavBar(
         colors = listOf(
             Color.White.copy(alpha = 0.34f),
             Color.White.copy(alpha = 0.14f),
-            glass.linkCyan.copy(alpha = 0.22f)
+            glass.rimTint.copy(alpha = 0.26f)
         )
     )
 
@@ -1069,7 +1061,7 @@ fun BeamCapsuleNavBar(
                 .testTag("capsule_refresh_db_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.Refresh,
+                imageVector = BeamNavIcons.Refresh,
                 contentDescription = "Refresh",
                 tint = if (isSyncing) glass.accent
                 else if (glass.isDark) Color.White.copy(alpha = 0.80f)
@@ -1081,7 +1073,7 @@ fun BeamCapsuleNavBar(
         // Settings action
         CapsuleNavItem(
             label = "Settings",
-            icon = Icons.Rounded.Settings,
+            icon = if (isSettingsActive) BeamNavIcons.SettingsFilled else BeamNavIcons.SettingsOutline,
             selected = isSettingsActive,
             showLabel = showLabels,
             itemWidth = itemWidth,

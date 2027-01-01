@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.SyncProgress
 import com.example.data.local.AccentSwatch
+import com.example.data.local.GlassTheme
 import com.example.data.local.AccountProfile
 import com.example.data.local.BeamPreferences
 import com.example.data.local.BufferProfile
@@ -1002,6 +1003,7 @@ class BeamViewModel(private val container: AppContainer) : ViewModel() {
     // Preferences
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { repo.prefs.setThemeMode(mode) }
     fun setAccentSwatch(swatch: AccentSwatch) = viewModelScope.launch { repo.prefs.setAccentSwatch(swatch) }
+    fun setGlassTheme(theme: GlassTheme) = viewModelScope.launch { repo.prefs.setGlassTheme(theme) }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { repo.prefs.setDynamicColor(enabled) }
     fun setAuroraBackground(enabled: Boolean) = viewModelScope.launch { repo.prefs.setAuroraBackground(enabled) }
     fun setBufferProfile(profile: BufferProfile) = viewModelScope.launch { repo.prefs.setBufferProfile(profile) }
